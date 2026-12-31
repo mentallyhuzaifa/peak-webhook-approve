@@ -1,11 +1,13 @@
 import express from "express";
 import cors from "cors";
+import multer from "multer";
 import crypto from "node:crypto";
 
 // ============================================================
-// PeakWebhookApprove v1.0.0 — peaksmp.store 1-Click Delivery
-// Zero Discord Bot Token! Uses your Discord Webhook URL directly
-// with HMAC-signed one-time Approve / Reject links.
+// PeakWebhookApprove v1.1.0 — peaksmp.store 1-Click Delivery
+// Supports: JSON + multipart/form-data (up to 3 screenshots),
+// Staff Apply forwarding (/api/apply), HMAC-signed one-time
+// APPROVE / REJECT links, and instant LuckPerms delivery.
 // ============================================================
 
 const PORT = Number(process.env.PORT || 3000);
@@ -14,11 +16,9 @@ const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
 const ACTION_SECRET = process.env.ACTION_SECRET || crypto.randomBytes(24).toString("hex");
 const STORE_SECRET = process.env.STORE_SECRET || "";
 
-// Test Mode: true = ANY rank bought grants TEST_RANK ('test')
 const TEST_MODE = (process.env.TEST_MODE || "true").toLowerCase() === "true";
 const TEST_RANK = process.env.TEST_RANK || "test";
 
-// Arvyds Cloud Pterodactyl Client API (PeakSMP Lifesteal)
 const PTERO_URL = (process.env.PTERO_URL || "https://panel.arvyds.cloud").replace(/\/$/, "");
 const PTERO_SERVER_ID = process.env.PTERO_SERVER_ID || "91a39e53";
 const PTERO_API_KEY = process.env.PTERO_API_KEY || "";
@@ -33,6 +33,10 @@ const RANK_MAP = {
 };
 
 const orders = new Map();
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, files: 3 },
+});
 
 function sanitizeUsername(raw) {
   const s = String(raw || "").trim();
@@ -40,8 +44,8 @@ function sanitizeUsername(raw) {
 }
 
 function sanitizeRank(raw) {
-  const s = String(raw || "").trim().toLowerCase();
-  return /^[a-z0-9_-]{1,32}$/.test(s) ? s : null;
+  const s = String(raw || "store_item").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 32);
+  return s || "store_item";
 }
 
 function resolveTargetRank(boughtRank) {
@@ -64,17 +68,37 @@ function verifySig(orderId, action, sig) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-async function sendDiscordWebhook(embed) {
+async function sendDiscordPayload(payload, files = []) {
   if (!DISCORD_WEBHOOK_URL) throw new Error("DISCORD_WEBHOOK_URL is not configured");
-  const res = await fetch(DISCORD_WEBHOOK_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ embeds: [embed] }),
-  });
+  let res;
+  if (files && files.length > 0) {
+    const fd = new FormData();
+    const attached = files.slice(0, 3).map((f, i) => {
+      const mime = f.mimetype || "image/jpeg";
+      const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : mime.includes("gif") ? "gif" : "jpg";
+      return { file: f, fname: `screenshot_${i + 1}.${ext}`, mime };
+    });
+    payload.attachments = attached.map((item, i) => ({ id: i, filename: item.fname }));
+    if (payload.embeds && payload.embeds[0]) {
+      payload.embeds[0].image = { url: `attachment://${attached[0].fname}` };
+    }
+    fd.append("payload_json", JSON.stringify(payload));
+    attached.forEach((item, i) => {
+      fd.append(`files[${i}]`, new Blob([item.file.buffer], { type: item.mime }), item.fname);
+    });
+    res = await fetch(`${DISCORD_WEBHOOK_URL}?wait=true`, { method: "POST", body: fd });
+  } else {
+    res = await fetch(DISCORD_WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  }
   if (!res.ok) {
     const t = await res.text().catch(() => "");
     throw new Error(`Discord webhook failed (${res.status}): ${t}`);
   }
+  return res;
 }
 
 async function deliverRank(order) {
@@ -135,6 +159,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "PeakWebhookApprove",
+    version: "1.1.0",
     test_mode: TEST_MODE,
     test_rank: TEST_RANK,
     webhook_configured: Boolean(DISCORD_WEBHOOK_URL),
@@ -142,67 +167,100 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.post("/api/order", async (req, res) => {
+app.post("/api/order", upload.any(), async (req, res) => {
   try {
     if (STORE_SECRET && req.get("X-Store-Secret") !== STORE_SECRET) {
       return res.status(401).json({ ok: false, error: "unauthorized" });
     }
 
-    const username = sanitizeUsername(req.body?.username || req.body?.player);
-    const rank = sanitizeRank(req.body?.rank);
+    const body = req.body || {};
+    const username = sanitizeUsername(body.username || body.player || body.ign);
+    const itemLabel = String(body.item || body.rank || "Store Item").trim().slice(0, 120);
+    const rank = sanitizeRank(body.rank || itemLabel);
     if (!username) return res.status(400).json({ ok: false, error: "invalid_username" });
-    if (!rank) return res.status(400).json({ ok: false, error: "invalid_rank" });
 
     const orderId =
-      String(req.body?.order_id || "").trim() ||
+      String(body.order_id || "").trim() ||
       `PK-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
     if (orders.has(orderId)) {
       return res.json({ ok: true, duplicate: true, order_id: orderId });
     }
 
+    const files = Array.isArray(req.files) ? req.files : [];
     const order = {
       orderId,
       username,
+      itemLabel,
       rank,
-      amount: String(req.body?.amount || "").trim(),
-      utr: String(req.body?.utr || "").trim(),
-      screenshotUrl: String(req.body?.screenshot_url || "").trim(),
-      platform: String(req.body?.platform || "auto").trim().toLowerCase(),
-      duration: String(req.body?.duration || "").trim(),
+      discord: String(body.discord || "Not provided").trim(),
+      payTime: String(body.pay_time || body.payTime || "Not provided").trim(),
+      payerName: String(body.payer_name || body.payerName || "Not provided").trim(),
+      ip: String(body.ip || req.headers["x-forwarded-for"] || "Unknown").trim(),
+      notes: String(body.notes || "None").trim(),
+      amount: String(body.amount || "").trim(),
+      utr: String(body.utr || "").trim(),
+      platform: String(body.platform || "auto").trim().toLowerCase(),
+      duration: String(body.duration || "").trim(),
       status: "pending",
       createdAt: new Date().toISOString(),
     };
     orders.set(orderId, order);
 
-    const base = PUBLIC_BASE_URL || `${req.protocol}://${req.get("host")}`;
+    const base = PUBLIC_BASE_URL || `https://${req.get("host")}`;
     const approveUrl = `${base}/api/action?id=${encodeURIComponent(orderId)}&action=approve&sig=${signAction(orderId, "approve")}`;
     const rejectUrl = `${base}/api/action?id=${encodeURIComponent(orderId)}&action=reject&sig=${signAction(orderId, "reject")}`;
     const targetRank = resolveTargetRank(order.rank);
 
-    const embed = {
-      title: `🛒 New Store Order — ${orderId}`,
-      color: 0xf59e0b,
-      fields: [
-        { name: "Player", value: `\`${order.username}\` (${order.platform})`, inline: true },
-        { name: "Rank Bought", value: `\`${order.rank}\``, inline: true },
-        { name: "Will Grant", value: TEST_MODE ? `\`${targetRank}\` (TEST MODE)` : `\`${targetRank}\``, inline: true },
-        { name: "Amount", value: order.amount ? `\`${order.amount}\`` : "`Not set`", inline: true },
-        { name: "UTR / Ref", value: order.utr ? `\`${order.utr}\`` : "`No UTR`", inline: true },
-        { name: "Quick Action (1-Click)", value: `[✅ APPROVE & DELIVER](${approveUrl})  •  [❌ REJECT](${rejectUrl})`, inline: false },
-      ],
-      footer: { text: "peaksmp.store • PeakSMP Lifesteal" },
-      timestamp: order.createdAt,
+    const fields = [
+      { name: "Item", value: order.itemLabel, inline: true },
+      { name: "Minecraft IGN", value: `\`${order.username}\``, inline: true },
+      { name: "Will Grant", value: TEST_MODE ? `\`${targetRank}\` (TEST MODE)` : `\`${targetRank}\``, inline: true },
+      { name: "Discord", value: order.discord, inline: true },
+      { name: "Payment Time", value: order.payTime, inline: true },
+      { name: "Payer Name", value: order.payerName, inline: true },
+      { name: "IP Address", value: order.ip.slice(0, 64), inline: true },
+      { name: "Screenshots", value: files.length ? `${files.length} attached` : "None", inline: true },
+    ];
+    if (order.amount) fields.push({ name: "Amount", value: order.amount, inline: true });
+    if (order.utr) fields.push({ name: "UTR / Ref", value: `\`${order.utr}\``, inline: true });
+    fields.push({ name: "Notes", value: order.notes.slice(0, 400), inline: false });
+    fields.push({
+      name: "Quick Action (1-Click)",
+      value: `[✅ APPROVE & DELIVER](${approveUrl})  •  [❌ REJECT](${rejectUrl})`,
+      inline: false,
+    });
+
+    const payload = {
+      username: "PeakSMP Store",
+      embeds: [{
+        title: `🛒 New UPI Order — ${orderId}`,
+        color: 0xf59e0b,
+        fields,
+        footer: { text: "peaksmp.store • PeakSMP Lifesteal" },
+        timestamp: order.createdAt,
+      }],
     };
 
-    if (order.screenshotUrl && /^https?:\/\//i.test(order.screenshotUrl)) {
-      embed.image = { url: order.screenshotUrl };
-    }
-
-    await sendDiscordWebhook(embed);
-    res.json({ ok: true, order_id: orderId, status: "sent_to_discord" });
+    await sendDiscordPayload(payload, files);
+    res.json({ ok: true, order_id: orderId, attachments: files.length, status: "sent_to_discord" });
   } catch (err) {
     console.error("Order error:", err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Proxy Staff Apply submissions so Discord webhook stays hidden from public index.html
+app.post("/api/apply", async (req, res) => {
+  try {
+    const payload = req.body;
+    if (!payload || typeof payload !== "object") {
+      return res.status(400).json({ ok: false, error: "invalid_payload" });
+    }
+    await sendDiscordPayload(payload, []);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Apply forward error:", err);
     res.status(500).json({ ok: false, error: err.message });
   }
 });
@@ -226,11 +284,14 @@ app.get("/api/action", async (req, res) => {
 
   if (action === "reject") {
     order.status = "rejected";
-    await sendDiscordWebhook({
-      title: `❌ Order Rejected — ${orderId}`,
-      color: 0xef4444,
-      description: `Player \`${order.username}\` (\`${order.rank}\`) was rejected. No rank delivered.`,
-      timestamp: new Date().toISOString(),
+    await sendDiscordPayload({
+      username: "PeakSMP Store",
+      embeds: [{
+        title: `❌ Order Rejected — ${orderId}`,
+        color: 0xef4444,
+        description: `Player \`${order.username}\` (\`${order.itemLabel}\`) was rejected. No rank delivered.`,
+        timestamp: new Date().toISOString(),
+      }],
     }).catch(() => {});
     return res.send(htmlPage("Rejected", "#ef4444", "Order Rejected", `Order <b>${orderId}</b> (${order.username}) reject kar diya gaya hai.`));
   }
@@ -238,11 +299,14 @@ app.get("/api/action", async (req, res) => {
   try {
     const result = await deliverRank(order);
     order.status = "approved";
-    await sendDiscordWebhook({
-      title: `✅ Rank Delivered — ${orderId}`,
-      color: 0x22c55e,
-      description: `Player \`${result.playerName}\` received rank \`${result.targetRank}\` on **PeakSMP Lifesteal**!`,
-      timestamp: new Date().toISOString(),
+    await sendDiscordPayload({
+      username: "PeakSMP Store",
+      embeds: [{
+        title: `✅ Rank Delivered — ${orderId}`,
+        color: 0x22c55e,
+        description: `Player \`${result.playerName}\` received rank \`${result.targetRank}\` on **PeakSMP Lifesteal**!`,
+        timestamp: new Date().toISOString(),
+      }],
     }).catch(() => {});
     return res.send(htmlPage("Delivered!", "#22c55e", "Rank Delivered ✅", `<b>${result.playerName}</b> ko <b>${result.targetRank}</b> rank turant de di gayi hai!`));
   } catch (err) {
@@ -250,4 +314,4 @@ app.get("/api/action", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log(`PeakWebhookApprove running on :${PORT}`));
+app.listen(PORT, () => console.log(`PeakWebhookApprove v1.1.0 running on :${PORT}`));
