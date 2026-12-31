@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: peak-webhook-approve
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DISCORD_WEBHOOK_URL
+        sync: false
+      - key: PTERO_URL
+        value: "https://panel.arvyds.cloud"
+      - key: PTERO_SERVER_ID
+        value: "91a39e53"
+      - key: PTERO_API_KEY
+        sync: false
+      - key: TEST_MODE
+        value: "true"
+      - key: TEST_RANK
+        value: "test"
+      - key: ACTION_SECRET
+        generateValue: true
