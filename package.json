@@ -1,0 +1,17 @@
+{
+  "name": "peak-webhook-approve",
+  "version": "1.0.0",
+  "description": "Zero-bot-token Discord Webhook 1-Click Approve service for peaksmp.store",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
