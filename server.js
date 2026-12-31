@@ -104,28 +104,27 @@ async function sendDiscordPayload(payload, files = []) {
 async function deliverRank(order) {
   if (!PTERO_API_KEY) throw new Error("PTERO_API_KEY missing");
   const targetRank = resolveTargetRank(order.rank);
-  const playerName =
-    order.platform === "bedrock" && !order.username.startsWith(".")
-      ? `.${order.username}`
-      : order.username;
+  const cleanName = order.username.replace(/^\.+/, "");
+  const targets = [cleanName, `.${cleanName}`];
+  const playerName = order.username.startsWith(".") ? order.username : cleanName;
 
-  const cmd = order.duration
-    ? `lp user ${playerName} parent addtemp ${targetRank} ${order.duration}`
-    : `lp user ${playerName} parent add ${targetRank}`;
-
-  const res = await fetch(`${PTERO_URL}/api/client/servers/${PTERO_SERVER_ID}/command`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${PTERO_API_KEY}`,
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ command: cmd }),
-  });
-
-  if (!res.ok && res.status !== 204) {
-    const txt = await res.text().catch(() => "");
-    throw new Error(`Pterodactyl API error (${res.status}): ${txt}`);
+  for (const t of targets) {
+    const cmd = order.duration
+      ? `lp user ${t} parent addtemp ${targetRank} ${order.duration}`
+      : `lp user ${t} parent add ${targetRank}`;
+    const res = await fetch(`${PTERO_URL}/api/client/servers/${PTERO_SERVER_ID}/command`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${PTERO_API_KEY}`,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ command: cmd }),
+    });
+    if (!res.ok && res.status !== 204) {
+      const errTxt = await res.text().catch(() => "");
+      throw new Error(`Pterodactyl API error (${res.status}): ${errTxt}`);
+    }
   }
 
   const announce = `tellraw @a ["",{"text":"[PeakSMP Store] ","color":"gold","bold":true},{"text":"${playerName}","color":"white"},{"text":" ko ","color":"gray"},{"text":"${targetRank}","color":"green","bold":true},{"text":" rank mil gayi! (peaksmp.store)","color":"gray"}]`;
