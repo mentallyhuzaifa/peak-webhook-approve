@@ -892,6 +892,38 @@
       .card { padding: 11px 10px !important; }
       .main { padding: 10px 8px 26px !important; }
     }
+    /* ============================================================
+       v8.3 TRUE EDGE-TO-EDGE RESPONSIVE REFLOW (NO BLANK RIGHT STRIP!)
+       ============================================================ */
+    html, body { zoom: 1 !important; width: 100% !important; }
+    body[data-density="ultra"] .main { padding: 8px 8px 24px !important; }
+    body[data-density="ultra"] .card { padding: 9px 9px !important; border-radius: 12px !important; }
+    body[data-density="ultra"] .donut-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
+    body[data-density="ultra"] .donut-ring { width: 58px !important; height: 58px !important; margin-bottom: 5px !important; }
+    body[data-density="ultra"] .donut-pct { font-size: 13px !important; }
+    body[data-density="ultra"] .donut-label { font-size: 10px !important; }
+    body[data-density="ultra"] .donut-meta { font-size: 9px !important; }
+    body[data-density="ultra"] .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
+    body[data-density="ultra"] .kpi { padding: 8px 8px !important; }
+    body[data-density="ultra"] .kpi-val { font-size: 15px !important; }
+    body[data-density="ultra"] .btn-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 5px !important; }
+    body[data-density="ultra"] .btn-grid-4 .btn { font-size: 10.5px !important; padding: 6px 3px !important; }
+    body[data-density="ultra"] .ops-grid,
+    body[data-density="ultra"] .homes-grid,
+    body[data-density="ultra"] .ranks-grid,
+    body[data-density="ultra"] .orders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 7px !important; }
+    body[data-density="ultra"] .console-box { font-size: 9.2px !important; line-height: 1.38 !important; }
+    body[data-density="ultra"] .topbar-right { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 5px !important; }
+    body[data-density="ultra"] .greeting h2 { font-size: 15px !important; }
+
+    body[data-density="compact"] .donut-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 7px !important; }
+    body[data-density="compact"] .donut-ring { width: 66px !important; height: 66px !important; }
+    body[data-density="compact"] .donut-pct { font-size: 14px !important; }
+    body[data-density="compact"] .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 7px !important; }
+    body[data-density="compact"] .console-box { font-size: 9.8px !important; line-height: 1.42 !important; }
+
+    body[data-density="large"] .donut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    body[data-density="large"] .console-box { font-size: 12px !important; line-height: 1.55 !important; }
   </style>
 </head>
 <body>
@@ -929,7 +961,7 @@
           <img src="/logo.png?v=81" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
           <div style="min-width:0;">
             <div class="sb-title">PKSMP Panel</div>
-            <div class="sb-sub">v8.2 · Ultra Glass</div>
+            <div class="sb-sub">v8.3 · True Reflow</div>
           </div>
         </div>
         <div class="quick-menu-bar">
@@ -2860,8 +2892,12 @@
     // ============================================================
     let curZoom = Number(localStorage.getItem("pksmp_zoom") || "100");
     function applyZoom(z) {
-      curZoom = Math.max(75, Math.min(125, z));
-      document.documentElement.style.zoom = `${curZoom}%`;
+      curZoom = Math.max(75, Math.min(120, z));
+      // NEVER use CSS zoom (it leaves a blank strip on the right!)
+      // Use true root scale + responsive reflow classes filling 100% width
+      document.documentElement.style.zoom = "";
+      document.documentElement.style.fontSize = `${(curZoom / 100) * 16}px`;
+      document.body.dataset.density = curZoom <= 82 ? "ultra" : curZoom <= 92 ? "compact" : curZoom >= 110 ? "large" : "normal";
       if ($("#zoomLabel")) $("#zoomLabel").textContent = `${curZoom}%`;
       localStorage.setItem("pksmp_zoom", String(curZoom));
     }
