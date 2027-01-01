@@ -4,16 +4,18 @@ import multer from "multer";
 import crypto from "node:crypto";
 
 // ============================================================
-// PeakWebhookApprove v1.1.0 — peaksmp.store 1-Click Delivery
-// Supports: JSON + multipart/form-data (up to 3 screenshots),
-// Staff Apply forwarding (/api/apply), HMAC-signed one-time
-// APPROVE / REJECT links, and instant LuckPerms delivery.
+// PeakWebhookApprove v1.2.0 — peaksmp.store 1-Click Delivery
+// - Handles Discord Cloudflare 1015/429 with retries + canary fallback
+// - NEVER drops orders: stores recent orders + screenshots in memory
+//   and serves a mobile-friendly /admin?key=... 1-Click dashboard!
+// - Delivers rank to BOTH Java (<name>) and Bedrock (.<name>)
 // ============================================================
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
 const ACTION_SECRET = process.env.ACTION_SECRET || crypto.randomBytes(24).toString("hex");
+const ADMIN_KEY = process.env.ADMIN_KEY || ACTION_SECRET;
 const STORE_SECRET = process.env.STORE_SECRET || "";
 
 const TEST_MODE = (process.env.TEST_MODE || "true").toLowerCase() === "true";
@@ -68,37 +70,69 @@ function verifySig(orderId, action, sig) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function webhookCandidates(baseUrl) {
+  if (!baseUrl) return [];
+  const hosts = [
+    baseUrl,
+    baseUrl.replace("://discord.com/", "://canary.discord.com/"),
+    baseUrl.replace("://discord.com/", "://ptb.discord.com/"),
+  ];
+  return [...new Set(hosts)];
+}
+
 async function sendDiscordPayload(payload, files = []) {
   if (!DISCORD_WEBHOOK_URL) throw new Error("DISCORD_WEBHOOK_URL is not configured");
-  let res;
-  if (files && files.length > 0) {
-    const fd = new FormData();
-    const attached = files.slice(0, 3).map((f, i) => {
-      const mime = f.mimetype || "image/jpeg";
-      const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : mime.includes("gif") ? "gif" : "jpg";
-      return { file: f, fname: `screenshot_${i + 1}.${ext}`, mime };
-    });
-    payload.attachments = attached.map((item, i) => ({ id: i, filename: item.fname }));
-    if (payload.embeds && payload.embeds[0]) {
-      payload.embeds[0].image = { url: `attachment://${attached[0].fname}` };
+  const candidates = webhookCandidates(DISCORD_WEBHOOK_URL);
+  let lastErr = null;
+
+  for (const url of candidates) {
+    try {
+      let res;
+      if (files && files.length > 0) {
+        const fd = new FormData();
+        const attached = files.slice(0, 3).map((f, i) => {
+          const mime = f.mimetype || "image/jpeg";
+          const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : mime.includes("gif") ? "gif" : "jpg";
+          return { file: f, fname: `screenshot_${i + 1}.${ext}`, mime };
+        });
+        const p = structuredClone(payload);
+        p.attachments = attached.map((item, i) => ({ id: i, filename: item.fname }));
+        if (p.embeds && p.embeds[0]) {
+          p.embeds[0].image = { url: `attachment://${attached[0].fname}` };
+        }
+        fd.append("payload_json", JSON.stringify(p));
+        attached.forEach((item, i) => {
+          fd.append(`files[${i}]`, new Blob([item.file.buffer], { type: item.mime }), item.fname);
+        });
+        res = await fetch(`${url}?wait=true`, {
+          method: "POST",
+          headers: { "User-Agent": "PeakSMP-Store/1.2 (+https://peaksmp.store)" },
+          body: fd,
+        });
+      } else {
+        res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "User-Agent": "PeakSMP-Store/1.2 (+https://peaksmp.store)",
+          },
+          body: JSON.stringify(payload),
+        });
+      }
+      if (res.ok) return { ok: true, endpoint: url };
+      const txt = await res.text().catch(() => "");
+      const brief = txt.includes("1015") ? "Cloudflare 1015 rate-limited" : txt.slice(0, 180);
+      lastErr = new Error(`Discord ${res.status}: ${brief}`);
+      if (res.status !== 429 && res.status < 500 && !txt.includes("1015")) break;
+    } catch (e) {
+      lastErr = e;
     }
-    fd.append("payload_json", JSON.stringify(payload));
-    attached.forEach((item, i) => {
-      fd.append(`files[${i}]`, new Blob([item.file.buffer], { type: item.mime }), item.fname);
-    });
-    res = await fetch(`${DISCORD_WEBHOOK_URL}?wait=true`, { method: "POST", body: fd });
-  } else {
-    res = await fetch(DISCORD_WEBHOOK_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
   }
-  if (!res.ok) {
-    const t = await res.text().catch(() => "");
-    throw new Error(`Discord webhook failed (${res.status}): ${t}`);
-  }
-  return res;
+  throw lastErr || new Error("Discord delivery failed");
 }
 
 async function deliverRank(order) {
@@ -158,12 +192,70 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "PeakWebhookApprove",
-    version: "1.1.0",
+    version: "1.2.0",
     test_mode: TEST_MODE,
     test_rank: TEST_RANK,
     webhook_configured: Boolean(DISCORD_WEBHOOK_URL),
     ptero_configured: Boolean(PTERO_API_KEY),
+    orders_stored: orders.size,
   });
+});
+
+// Serve stored screenshots for /admin dashboard
+app.get("/admin/shot/:id/:idx", (req, res) => {
+  if (req.query.key !== ADMIN_KEY) return res.status(403).send("Forbidden");
+  const order = orders.get(req.params.id);
+  const idx = Number(req.params.idx);
+  if (!order || !order.screenshots || !order.screenshots[idx]) return res.status(404).send("Not found");
+  const s = order.screenshots[idx];
+  res.setHeader("Content-Type", s.mime || "image/jpeg");
+  res.send(s.buffer);
+});
+
+// Mobile-friendly 1-Click Admin Dashboard (100% immune to Discord rate limits!)
+app.get("/admin", (req, res) => {
+  if (req.query.key !== ADMIN_KEY) {
+    return res.status(403).send(htmlPage("Forbidden", "#ef4444", "Access Denied", "Valid admin key required."));
+  }
+  const base = PUBLIC_BASE_URL || `https://${req.get("host")}`;
+  const list = [...orders.values()].reverse();
+  const cards = list.length
+    ? list
+        .map((o) => {
+          const approveUrl = `${base}/api/action?id=${encodeURIComponent(o.orderId)}&action=approve&sig=${signAction(o.orderId, "approve")}`;
+          const rejectUrl = `${base}/api/action?id=${encodeURIComponent(o.orderId)}&action=reject&sig=${signAction(o.orderId, "reject")}`;
+          const statusColor = o.status === "approved" ? "#22c55e" : o.status === "rejected" ? "#ef4444" : "#f59e0b";
+          const shotsHtml = (o.screenshots || [])
+            .map((_, i) => `<a href="/admin/shot/${encodeURIComponent(o.orderId)}/${i}?key=${encodeURIComponent(ADMIN_KEY)}" target="_blank"><img src="/admin/shot/${encodeURIComponent(o.orderId)}/${i}?key=${encodeURIComponent(ADMIN_KEY)}" style="max-height:110px;border-radius:8px;margin:4px;border:1px solid #334155"></a>`)
+            .join("");
+          return `<div style="background:#1e293b;border:1px solid ${statusColor};border-radius:14px;padding:16px;margin-bottom:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <b>${escHtml(o.orderId)}</b>
+              <span style="color:${statusColor};font-weight:700;text-transform:uppercase;font-size:12px">${escHtml(o.status)}</span>
+            </div>
+            <div style="font-size:14px;color:#e2e8f0;line-height:1.6">
+              <b>IGN:</b> ${escHtml(o.username)} &nbsp;|&nbsp; <b>Item:</b> ${escHtml(o.itemLabel)}<br>
+              <b>Discord:</b> ${escHtml(o.discord)} &nbsp;|&nbsp; <b>Time:</b> ${escHtml(o.payTime)}<br>
+              <b>Payer:</b> ${escHtml(o.payerName)} &nbsp;|&nbsp; <b>Discord Sent:</b> ${o.discordSent ? "✅" : "⚠️ Rate-limited"}<br>
+              <b>Notes:</b> ${escHtml(o.notes)}
+            </div>
+            ${shotsHtml ? `<div style="margin-top:8px">${shotsHtml}</div>` : ""}
+            ${o.status === "pending" ? `<div style="display:flex;gap:10px;margin-top:12px">
+              <a href="${approveUrl}" style="flex:1;background:#22c55e;color:#052e16;text-align:center;padding:10px;border-radius:10px;font-weight:700;text-decoration:none">✅ Approve & Deliver</a>
+              <a href="${rejectUrl}" style="flex:1;background:#ef4444;color:#fff;text-align:center;padding:10px;border-radius:10px;font-weight:700;text-decoration:none">❌ Reject</a>
+            </div>` : ""}
+          </div>`;
+        })
+        .join("")
+    : `<p style="color:#94a3b8;text-align:center;margin-top:40px">Abhi koi order nahi aaya hai.</p>`;
+
+  res.send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PeakSMP Orders</title></head>
+<body style="margin:0;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif;padding:16px;max-width:640px;margin-inline:auto">
+<h2 style="margin:6px 0 4px">🛒 PeakSMP Store Orders</h2>
+<div style="color:#94a3b8;font-size:13px;margin-bottom:16px">Test Mode: <b>${TEST_MODE ? `ON (${TEST_RANK})` : "OFF"}</b> • Total: ${list.length}</div>
+${cards}
+</body></html>`);
 });
 
 app.post("/api/order", upload.any(), async (req, res) => {
@@ -201,7 +293,10 @@ app.post("/api/order", upload.any(), async (req, res) => {
       utr: String(body.utr || "").trim(),
       platform: String(body.platform || "auto").trim().toLowerCase(),
       duration: String(body.duration || "").trim(),
+      screenshots: files.slice(0, 3).map((f) => ({ buffer: f.buffer, mime: f.mimetype || "image/jpeg" })),
       status: "pending",
+      discordSent: false,
+      discordError: "",
       createdAt: new Date().toISOString(),
     };
     orders.set(orderId, order);
@@ -241,15 +336,27 @@ app.post("/api/order", upload.any(), async (req, res) => {
       }],
     };
 
-    await sendDiscordPayload(payload, files);
-    res.json({ ok: true, order_id: orderId, attachments: files.length, status: "sent_to_discord" });
+    try {
+      await sendDiscordPayload(payload, files);
+      order.discordSent = true;
+    } catch (e) {
+      order.discordError = e.message;
+      console.error("Discord send failed (order STILL saved in /admin):", orderId, e.message);
+    }
+
+    res.json({
+      ok: true,
+      order_id: orderId,
+      attachments: files.length,
+      discord_sent: order.discordSent,
+      status: order.discordSent ? "sent_to_discord" : "saved_in_admin_panel",
+    });
   } catch (err) {
     console.error("Order error:", err);
     res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-// Proxy Staff Apply submissions so Discord webhook stays hidden from public index.html
 app.post("/api/apply", async (req, res) => {
   try {
     const payload = req.body;
@@ -259,7 +366,7 @@ app.post("/api/apply", async (req, res) => {
     await sendDiscordPayload(payload, []);
     res.json({ ok: true });
   } catch (err) {
-    console.error("Apply forward error:", err);
+    console.error("Apply forward error:", err.message);
     res.status(500).json({ ok: false, error: err.message });
   }
 });
@@ -275,10 +382,10 @@ app.get("/api/action", async (req, res) => {
 
   const order = orders.get(orderId);
   if (!order) {
-    return res.status(404).send(htmlPage("Not Found", "#f59e0b", "Order Not Found", `Order <b>${orderId}</b> nahi mila (server restart hua hoga).`));
+    return res.status(404).send(htmlPage("Not Found", "#f59e0b", "Order Not Found", `Order <b>${escHtml(orderId)}</b> nahi mila (server restart hua hoga).`));
   }
   if (order.status !== "pending") {
-    return res.send(htmlPage("Already Processed", "#38bdf8", "Already Done", `Order <b>${orderId}</b> pehle hi <b>${order.status}</b> ho chuka hai.`));
+    return res.send(htmlPage("Already Processed", "#38bdf8", "Already Done", `Order <b>${escHtml(orderId)}</b> pehle hi <b>${escHtml(order.status)}</b> ho chuka hai.`));
   }
 
   if (action === "reject") {
@@ -292,7 +399,7 @@ app.get("/api/action", async (req, res) => {
         timestamp: new Date().toISOString(),
       }],
     }).catch(() => {});
-    return res.send(htmlPage("Rejected", "#ef4444", "Order Rejected", `Order <b>${orderId}</b> (${order.username}) reject kar diya gaya hai.`));
+    return res.send(htmlPage("Rejected", "#ef4444", "Order Rejected", `Order <b>${escHtml(orderId)}</b> (${escHtml(order.username)}) reject kar diya gaya hai.`));
   }
 
   try {
@@ -303,14 +410,14 @@ app.get("/api/action", async (req, res) => {
       embeds: [{
         title: `✅ Rank Delivered — ${orderId}`,
         color: 0x22c55e,
-        description: `Player \`${result.playerName}\` received rank \`${result.targetRank}\` on **PeakSMP Lifesteal**!`,
+        description: `Player \`${result.playerName}\` (and \`.\` variant) received rank \`${result.targetRank}\` on **PeakSMP Lifesteal**!`,
         timestamp: new Date().toISOString(),
       }],
     }).catch(() => {});
-    return res.send(htmlPage("Delivered!", "#22c55e", "Rank Delivered ✅", `<b>${result.playerName}</b> ko <b>${result.targetRank}</b> rank turant de di gayi hai!`));
+    return res.send(htmlPage("Delivered!", "#22c55e", "Rank Delivered ✅", `<b>${escHtml(result.playerName)}</b> (aur <b>.${escHtml(result.playerName.replace(/^\.+/, ""))}</b>) ko <b>${escHtml(result.targetRank)}</b> rank turant de di gayi hai!`));
   } catch (err) {
-    return res.status(500).send(htmlPage("Error", "#f97316", "Delivery Failed", err.message));
+    return res.status(500).send(htmlPage("Error", "#f97316", "Delivery Failed", escHtml(err.message)));
   }
 });
 
-app.listen(PORT, () => console.log(`PeakWebhookApprove v1.1.0 running on :${PORT}`));
+app.listen(PORT, () => console.log(`PeakWebhookApprove v1.2.0 running on :${PORT}`));
