@@ -516,7 +516,7 @@
         <div class="brand-mark">P</div>
         <div>
           <div class="sb-title">PeakPanel OS</div>
-          <div class="sb-sub">v3.0 · Lifesteal</div>
+          <div class="sb-sub">v4.0 · Live OS</div>
         </div>
       </div>
 
@@ -539,6 +539,14 @@
         <button class="nav-item" data-tab="console">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
           Console
+        </button>
+        <button class="nav-item" data-tab="files">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          Files
+        </button>
+        <button class="nav-item" data-tab="allocations">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          Allocations
         </button>
         <button class="nav-item" data-tab="orders">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
@@ -618,7 +626,13 @@
               <button class="quick-btn" data-power="start">▶ Start</button>
               <button class="quick-btn" data-power="restart">↻ Restart</button>
               <button class="quick-btn danger" data-power="stop">■ Stop</button>
-              <button class="quick-btn" id="syncDbBtn">⟳ Sync DB</button>
+              <button class="quick-btn danger" data-power="kill">⚡ Kill</button>
+            </div>
+            <div class="quick-row" style="margin-top:8px;">
+              <button class="quick-btn" onclick="sendCmd('save-all')">Save All</button>
+              <button class="quick-btn" onclick="sendCmd('list')">List</button>
+              <button class="quick-btn" onclick="sendCmd('tps')">TPS</button>
+              <button class="quick-btn" id="syncDbBtn">Sync DB</button>
             </div>
           </div>
 
@@ -823,6 +837,44 @@
         </div>
       </section>
 
+      <!-- ================= FILES MANAGER ================= -->
+      <section class="view" id="view-files">
+        <div class="card">
+          <div class="card-title">
+            <h3>Server File Manager</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-sm" id="fmUpBtn">↑ Up</button>
+              <button class="btn btn-sm" id="fmRefreshBtn">↻ Refresh</button>
+              <button class="btn btn-sm" id="fmNewFolderBtn">+ New Folder</button>
+              <button class="btn btn-sm btn-primary" id="fmNewFileBtn">+ New File</button>
+            </div>
+          </div>
+          <div class="mono" id="fmPath" style="font-size:12px; color:var(--mint); margin-bottom:12px; padding:8px 12px; background:rgba(0,0,0,0.35); border:1px solid var(--border); border-radius:10px;">/</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Type</th><th>Size</th><th>Modified</th><th style="text-align:right;">Actions</th></tr>
+              </thead>
+              <tbody id="fmTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ALLOCATIONS ================= -->
+      <section class="view" id="view-allocations">
+        <div class="card">
+          <div class="card-title">
+            <h3>Network Allocations &amp; Ports</h3>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-sm" id="allocRefreshBtn">↻ Refresh</button>
+              <button class="btn btn-sm btn-primary" id="allocCreateBtn">+ Create Allocation</button>
+            </div>
+          </div>
+          <div class="ops-grid" id="allocGrid"></div>
+        </div>
+      </section>
+
       <!-- ================= STORE ORDERS ================= -->
       <section class="view" id="view-orders">
         <div class="card">
@@ -868,6 +920,20 @@
     </div>
   </div>
 
+  <!-- File Editor Modal -->
+  <div class="modal-bg" id="editorModal">
+    <div class="modal-box" style="max-width:920px;">
+      <div class="card-title">
+        <h3 class="mono" id="editorTitle" style="font-size:13px;">/file</h3>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-sm btn-primary" id="editorSaveBtn">Save File</button>
+          <button class="btn btn-sm" id="editorCloseBtn">Close</button>
+        </div>
+      </div>
+      <textarea id="editorArea" spellcheck="false" style="width:100%; height:62vh; background:#040705; color:#d8efe2; border:1px solid var(--border); border-radius:12px; padding:14px; font-family:var(--mono); font-size:12.5px; line-height:1.5; resize:vertical; outline:none;"></textarea>
+    </div>
+  </div>
+
   <div id="toastWrap"></div>
 
   <script>
@@ -881,6 +947,8 @@
       cmdHistory: [],
       cmdIdx: -1,
       pollTimer: null,
+      fmDir: "/",
+      editingFile: "",
     };
 
     const RANKS = [
@@ -968,6 +1036,10 @@
         if (!state.pp) loadPeakPanel(false);
       } else if (tab === "console") {
         loadLogs();
+      } else if (tab === "files") {
+        loadFiles(state.fmDir);
+      } else if (tab === "allocations") {
+        loadAllocations();
       } else if (tab === "orders") {
         loadOrders();
       } else if (tab === "security") {
@@ -1325,6 +1397,7 @@
     $$("[data-power]").forEach((btn) => btn.addEventListener("click", async () => {
       const sig = btn.dataset.power;
       if (sig === "stop" && !confirm("Stop PeakSMP Lifesteal right now?")) return;
+      if (sig === "kill" && !confirm("FORCE KILL PeakSMP Lifesteal? (Can corrupt unsaved chunks)")) return;
       if (sig === "restart" && !confirm("Restart PeakSMP Lifesteal?")) return;
       try {
         await api("/api/panel/power", { method: "POST", body: JSON.stringify({ signal: sig }) });
@@ -1460,11 +1533,218 @@
       loadOverview();
       loadPeakPanel(false);
       clearInterval(state.pollTimer);
+      let tick = 0;
       state.pollTimer = setInterval(() => {
+        tick++;
         loadOverview();
         if (state.tab === "console") loadLogs();
-      }, 12000);
+        if (tick % 4 === 0 && (state.tab === "peakpanel" || state.tab === "players")) loadPeakPanel(false);
+        if (tick % 3 === 0 && state.tab === "orders") loadOrders();
+      }, 5000);
     }
+
+    // ============================================================
+    // File Manager Logic
+    // ============================================================
+    function fmtBytes(b) {
+      if (!b) return "0 B";
+      const u = ["B","KB","MB","GB"];
+      const i = Math.min(3, Math.floor(Math.log(Math.max(1, b)) / Math.log(1024)));
+      return `${(b / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
+    }
+
+    function joinPath(dir, name) {
+      const d = dir === "/" ? "" : dir.replace(/\/$/, "");
+      return `${d}/${name}`.replace(/\/+/g, "/");
+    }
+
+    async function loadFiles(dir = "/") {
+      state.fmDir = dir || "/";
+      $("#fmPath").textContent = state.fmDir;
+      $("#fmTbody").innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Loading...</td></tr>`;
+      try {
+        const data = await api(`/api/panel/files/list?dir=${encodeURIComponent(state.fmDir)}`);
+        const items = data.items || [];
+        if (!items.length) {
+          $("#fmTbody").innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Empty folder.</td></tr>`;
+          return;
+        }
+        $("#fmTbody").innerHTML = items.map((it) => {
+          const safeName = esc(it.name);
+          const jsName = it.name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+          return `<tr>
+            <td>${it.isFile ? "📄" : "📁"} <strong style="cursor:pointer;" onclick="${it.isFile ? `openFileEditor('${jsName}')` : `loadFiles(joinPath(state.fmDir,'${jsName}'))`}">${safeName}</strong></td>
+            <td>${it.isFile ? "File" : "Folder"}</td>
+            <td class="mono">${it.isFile ? fmtBytes(it.size) : "—"}</td>
+            <td class="mono">${fmtIsoIst(it.modifiedAt)}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              ${it.isFile ? `<button class="btn btn-sm" onclick="openFileEditor('${jsName}')">Edit</button>` : `<button class="btn btn-sm" onclick="loadFiles(joinPath(state.fmDir,'${jsName}'))">Open</button>`}
+              <button class="btn btn-sm" onclick="renameRemote('${jsName}')">Rename</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteRemote('${jsName}')">Delete</button>
+            </td>
+          </tr>`;
+        }).join("");
+      } catch (err) {
+        toast("File list error: " + err.message, true);
+        $("#fmTbody").innerHTML = `<tr><td colspan="5" style="color:#fca5a5;">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    window.openFileEditor = async (name) => {
+      const full = joinPath(state.fmDir, name);
+      try {
+        const data = await api(`/api/panel/files/read?file=${encodeURIComponent(full)}`);
+        state.editingFile = full;
+        $("#editorTitle").textContent = full;
+        $("#editorArea").value = data.content || "";
+        $("#editorModal").classList.add("open");
+      } catch (err) {
+        toast("Read failed: " + err.message, true);
+      }
+    };
+
+    $("#editorSaveBtn").addEventListener("click", async () => {
+      if (!state.editingFile) return;
+      try {
+        await api("/api/panel/files/write", {
+          method: "POST",
+          body: JSON.stringify({ file: state.editingFile, content: $("#editorArea").value }),
+        });
+        toast(`Saved ${state.editingFile}`);
+        $("#editorModal").classList.remove("open");
+        loadFiles(state.fmDir);
+      } catch (err) {
+        toast("Save failed: " + err.message, true);
+      }
+    });
+    $("#editorCloseBtn").addEventListener("click", () => $("#editorModal").classList.remove("open"));
+
+    window.renameRemote = async (name) => {
+      const to = prompt(`Rename "${name}" to:`, name);
+      if (!to || to === name) return;
+      try {
+        await api("/api/panel/files/rename", {
+          method: "POST",
+          body: JSON.stringify({ root: state.fmDir, from: name, to }),
+        });
+        toast(`Renamed to ${to}`);
+        loadFiles(state.fmDir);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+
+    window.deleteRemote = async (name) => {
+      if (!confirm(`Delete "${name}" from ${state.fmDir}? This cannot be undone.`)) return;
+      try {
+        await api("/api/panel/files/delete", {
+          method: "POST",
+          body: JSON.stringify({ root: state.fmDir, files: [name] }),
+        });
+        toast(`Deleted ${name}`);
+        loadFiles(state.fmDir);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+
+    $("#fmUpBtn").addEventListener("click", () => {
+      if (state.fmDir === "/") return;
+      const parts = state.fmDir.split("/").filter(Boolean);
+      parts.pop();
+      loadFiles("/" + parts.join("/"));
+    });
+    $("#fmRefreshBtn").addEventListener("click", () => loadFiles(state.fmDir));
+    $("#fmNewFolderBtn").addEventListener("click", async () => {
+      const name = prompt("New folder name:");
+      if (!name) return;
+      try {
+        await api("/api/panel/files/mkdir", { method: "POST", body: JSON.stringify({ root: state.fmDir, name }) });
+        toast(`Created folder ${name}`);
+        loadFiles(state.fmDir);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+    $("#fmNewFileBtn").addEventListener("click", () => {
+      const name = prompt("New file name (e.g. test.yml):");
+      if (!name) return;
+      state.editingFile = joinPath(state.fmDir, name);
+      $("#editorTitle").textContent = state.editingFile;
+      $("#editorArea").value = "";
+      $("#editorModal").classList.add("open");
+    });
+
+    // ============================================================
+    // Allocations / Ports Manager Logic
+    // ============================================================
+    async function loadAllocations() {
+      $("#allocGrid").innerHTML = `<div style="color:var(--muted);">Loading ports...</div>`;
+      try {
+        const data = await api("/api/panel/allocations");
+        const list = data.allocations || [];
+        if (!list.length) {
+          $("#allocGrid").innerHTML = `<div style="color:var(--muted);">No allocations found.</div>`;
+          return;
+        }
+        $("#allocGrid").innerHTML = list.map((a) => `
+          <div class="mini-card" style="border-color:${a.isDefault ? 'rgba(52,211,153,0.45)' : 'var(--border)'};">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <strong class="mono" style="font-size:14px;">${esc(a.ipAlias || a.ip)}:${esc(a.port)}</strong>
+              ${a.isDefault ? `<span class="cat-tag">PRIMARY</span>` : `<span class="cat-tag" style="background:rgba(255,255,255,0.06);color:var(--muted);">EXTRA</span>`}
+            </div>
+            <div class="field" style="margin-top:10px; margin-bottom:8px;">
+              <input class="input" id="anote-${a.id}" value="${esc(a.notes || '')}" placeholder="Notes (e.g. Voicechat, Geyser)" style="padding:7px 10px; font-size:12px;" />
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="saveAllocNote(${a.id})">Save Note</button>
+              ${!a.isDefault ? `<button class="btn btn-sm btn-primary" onclick="setAllocPrimary(${a.id})">Set Primary</button>` : ""}
+              ${!a.isDefault ? `<button class="btn btn-sm btn-danger" onclick="deleteAlloc(${a.id})">Delete</button>` : ""}
+            </div>
+          </div>`).join("");
+      } catch (err) {
+        $("#allocGrid").innerHTML = `<div style="color:#fca5a5;">${esc(err.message)}</div>`;
+      }
+    }
+
+    window.saveAllocNote = async (id) => {
+      const notes = ($(`#anote-${id}`)?.value || "").trim();
+      try {
+        await api(`/api/panel/allocations/${id}/notes`, { method: "POST", body: JSON.stringify({ notes }) });
+        toast("Note saved");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    window.setAllocPrimary = async (id) => {
+      try {
+        await api(`/api/panel/allocations/${id}/primary`, { method: "POST" });
+        toast("Primary port updated");
+        loadAllocations();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    window.deleteAlloc = async (id) => {
+      if (!confirm(`Delete allocation #${id}?`)) return;
+      try {
+        await api(`/api/panel/allocations/${id}`, { method: "DELETE" });
+        toast("Allocation deleted");
+        loadAllocations();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    $("#allocRefreshBtn").addEventListener("click", loadAllocations);
+    $("#allocCreateBtn").addEventListener("click", async () => {
+      try {
+        await api("/api/panel/allocations", { method: "POST" });
+        toast("New allocation created!");
+        loadAllocations();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
 
     checkAuth();
   </script>
