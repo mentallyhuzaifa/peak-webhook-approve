@@ -21,7 +21,7 @@ import initSqlJs from "sql.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const VERSION = "3.0.0";
+const VERSION = "4.0.0";
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
@@ -65,6 +65,8 @@ const ALLOWED_ORIGINS = new Set([
   "https://peaksmp.store",
   "https://www.peaksmp.store",
   "https://mentallyhuzaifa.github.io",
+  "https://peak-webhook-approve.onrender.com",
+  ...(PUBLIC_BASE_URL ? [PUBLIC_BASE_URL] : []),
 ]);
 const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]);
 
@@ -602,11 +604,18 @@ app.disable("x-powered-by");
 app.use(cors({
   origin: (origin, cb) => {
     if (!origin || ALLOWED_ORIGINS.has(origin)) return cb(null, true);
-    return cb(new Error("CORS origin blocked"));
+    try {
+      const host = new URL(origin).hostname;
+      if (host.endsWith(".onrender.com") || host === "localhost" || host === "127.0.0.1") {
+        return cb(null, true);
+      }
+    } catch {}
+    return cb(null, false);
   },
-  methods: ["GET", "POST"],
+  methods: ["GET", "POST", "PUT", "DELETE"],
+  credentials: true,
 }));
-app.use(express.json({ limit: "256kb" }));
+app.use(express.json({ limit: "2mb" }));
 
 // Public health check
 app.get("/health", (_req, res) => {
@@ -781,7 +790,7 @@ app.post("/api/panel/command", requirePanelAuth, makeLimiter(40, 60 * 1000), asy
 // Power Signals (start, stop, restart)
 app.post("/api/panel/power", requirePanelAuth, makeLimiter(10, 60 * 1000), async (req, res) => {
   const signal = String(req.body?.signal || "").toLowerCase();
-  if (!["start", "stop", "restart"].includes(signal)) {
+  if (!["start", "stop", "restart", "kill"].includes(signal)) {
     return res.status(400).json({ ok: false, error: "Invalid signal" });
   }
   try {
@@ -878,6 +887,247 @@ app.post("/api/panel/orders/:id/:action", requirePanelAuth, async (req, res) => 
     return res.json({ ok: true, status: "approved", ...result });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================
+// Full File Manager API (Pterodactyl Client API)
+// ============================================================
+function sanitizeRemotePath(p, fallback = "/") {
+  let s = String(p || fallback).replace(/\\/g, "/").replace(/\0/g, "").trim();
+  if (!s.startsWith("/")) s = "/" + s;
+  s = s.replace(/\/+/g, "/");
+  // Prevent simple traversal
+  const parts = [];
+  for (const seg of s.split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") parts.pop();
+    else parts.push(seg);
+  }
+  return "/" + parts.join("/");
+}
+
+app.get("/api/panel/files/list", requirePanelAuth, async (req, res) => {
+  try {
+    const dir = sanitizeRemotePath(req.query.dir || "/");
+    const r = await pteroRequest(`/files/list?directory=${encodeURIComponent(dir)}`);
+    if (!r.ok) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `List failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    const json = await r.json();
+    const items = (json.data || []).map((entry) => {
+      const a = entry.attributes || {};
+      return {
+        name: a.name,
+        mode: a.mode,
+        size: a.size || 0,
+        isFile: Boolean(a.is_file),
+        isSymlink: Boolean(a.is_symlink),
+        mimetype: a.mimetype || "",
+        modifiedAt: a.modified_at || "",
+      };
+    });
+    // Folders first, then alphabetical
+    items.sort((x, y) => {
+      if (x.isFile !== y.isFile) return x.isFile ? 1 : -1;
+      return String(x.name || "").localeCompare(String(y.name || ""));
+    });
+    res.json({ ok: true, dir, items });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get("/api/panel/files/read", requirePanelAuth, async (req, res) => {
+  try {
+    const file = sanitizeRemotePath(req.query.file || "");
+    if (file === "/") return res.status(400).json({ ok: false, error: "Invalid file path" });
+    const r = await pteroRequest(`/files/contents?file=${encodeURIComponent(file)}`);
+    if (!r.ok) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Read failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    const content = await r.text();
+    res.json({ ok: true, file, content });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/files/write", requirePanelAuth, makeLimiter(30, 60 * 1000), async (req, res) => {
+  try {
+    const file = sanitizeRemotePath(req.body?.file || "");
+    const content = typeof req.body?.content === "string" ? req.body.content : "";
+    if (file === "/") return res.status(400).json({ ok: false, error: "Invalid file path" });
+    const r = await pteroRequest(`/files/write?file=${encodeURIComponent(file)}`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: content,
+    });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Save failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    recordSecurityEvent("file_write", getClientIp(req), file);
+    res.json({ ok: true, file });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/files/mkdir", requirePanelAuth, makeLimiter(20, 60 * 1000), async (req, res) => {
+  try {
+    const root = sanitizeRemotePath(req.body?.root || "/");
+    const name = String(req.body?.name || "").replace(/[\/\0]/g, "").trim();
+    if (!name) return res.status(400).json({ ok: false, error: "Folder name required" });
+    const r = await pteroRequest("/files/create-folder", {
+      method: "POST",
+      body: JSON.stringify({ root, name }),
+    });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Mkdir failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    recordSecurityEvent("file_mkdir", getClientIp(req), `${root}/${name}`);
+    res.json({ ok: true, root, name });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/files/rename", requirePanelAuth, makeLimiter(20, 60 * 1000), async (req, res) => {
+  try {
+    const root = sanitizeRemotePath(req.body?.root || "/");
+    const from = String(req.body?.from || "").trim();
+    const to = String(req.body?.to || "").trim();
+    if (!from || !to) return res.status(400).json({ ok: false, error: "Both from and to names required" });
+    const r = await pteroRequest("/files/rename", {
+      method: "PUT",
+      body: JSON.stringify({ root, files: [{ from, to }] }),
+    });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Rename failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    recordSecurityEvent("file_rename", getClientIp(req), `${root}: ${from} -> ${to}`);
+    res.json({ ok: true, root, from, to });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/files/delete", requirePanelAuth, makeLimiter(20, 60 * 1000), async (req, res) => {
+  try {
+    const root = sanitizeRemotePath(req.body?.root || "/");
+    const files = Array.isArray(req.body?.files) ? req.body.files.map((x) => String(x || "").trim()).filter(Boolean) : [];
+    if (!files.length) return res.status(400).json({ ok: false, error: "No files specified" });
+    const r = await pteroRequest("/files/delete", {
+      method: "POST",
+      body: JSON.stringify({ root, files }),
+    });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Delete failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    recordSecurityEvent("file_delete", getClientIp(req), `${root}: ${files.join(", ").slice(0, 80)}`);
+    res.json({ ok: true, root, files });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================
+// Network Allocations / Ports Manager API
+// ============================================================
+app.get("/api/panel/allocations", requirePanelAuth, async (_req, res) => {
+  try {
+    const r = await pteroRequest("/network/allocations");
+    if (!r.ok) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Allocations error (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    const json = await r.json();
+    const list = (json.data || []).map((entry) => {
+      const a = entry.attributes || {};
+      return {
+        id: a.id,
+        ip: a.ip,
+        ipAlias: a.ip_alias || "",
+        port: a.port,
+        notes: a.notes || "",
+        isDefault: Boolean(a.is_default),
+      };
+    });
+    res.json({ ok: true, allocations: list });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/allocations", requirePanelAuth, makeLimiter(10, 60 * 1000), async (req, res) => {
+  try {
+    const r = await pteroRequest("/network/allocations", { method: "POST" });
+    if (!r.ok) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Host denied/failed (${r.status}): ${txt.slice(0, 180)}` });
+    }
+    const json = await r.json().catch(() => ({}));
+    recordSecurityEvent("alloc_create", getClientIp(req), "Created new port allocation");
+    res.json({ ok: true, allocation: json.attributes || null });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/allocations/:id/primary", requirePanelAuth, async (req, res) => {
+  try {
+    const id = String(req.params.id || "").replace(/\D/g, "");
+    if (!id) return res.status(400).json({ ok: false, error: "Invalid allocation id" });
+    const r = await pteroRequest(`/network/allocations/${id}/primary`, { method: "POST" });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Primary set failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    recordSecurityEvent("alloc_primary", getClientIp(req), `Allocation #${id} set primary`);
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/allocations/:id/notes", requirePanelAuth, async (req, res) => {
+  try {
+    const id = String(req.params.id || "").replace(/\D/g, "");
+    const notes = sanitizeText(req.body?.notes || "", 160);
+    if (!id) return res.status(400).json({ ok: false, error: "Invalid allocation id" });
+    const r = await pteroRequest(`/network/allocations/${id}`, {
+      method: "POST",
+      body: JSON.stringify({ notes }),
+    });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Note update failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    res.json({ ok: true, id, notes });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete("/api/panel/allocations/:id", requirePanelAuth, async (req, res) => {
+  try {
+    const id = String(req.params.id || "").replace(/\D/g, "");
+    if (!id) return res.status(400).json({ ok: false, error: "Invalid allocation id" });
+    const r = await pteroRequest(`/network/allocations/${id}`, { method: "DELETE" });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Delete failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    recordSecurityEvent("alloc_delete", getClientIp(req), `Deleted allocation #${id}`);
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
   }
 });
 
