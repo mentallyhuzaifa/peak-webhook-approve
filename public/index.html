@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>PeakPanel Web OS — PeakSMP Lifesteal</title>
+  <title>PKSMP Panel</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/logo.png" />
-  <link rel="apple-touch-icon" href="/logo.png" />
+  <link rel="icon" type="image/svg+xml" href="/logo.png?v=81" />
+  <link rel="apple-touch-icon" href="/logo.png?v=81" />
   <meta name="theme-color" content="#0ea5e9" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="PeakPanel" />
+  <meta name="apple-mobile-web-app-title" content="PKSMP Panel" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -789,6 +789,109 @@
       .detail-row { flex-direction: column; align-items: flex-start; gap: 3px; }
       .detail-row strong { text-align: left; }
     }
+    /* ============================================================
+       v8.1 ALL-DEVICE & ORIENTATION CSS (PC / Tablet / iPad / Mobile
+       Portrait + Landscape)
+       ============================================================ */
+    @media (min-width: 781px) and (max-width: 1180px) {
+      .shell { grid-template-columns: 204px minmax(0, 1fr); }
+      .main { padding: 18px 18px 34px; }
+      .donut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .overview-top { grid-template-columns: 1fr; }
+    }
+    @media (max-height: 520px) and (orientation: landscape) {
+      .sidebar { padding: 6px 10px !important; }
+      .sb-brand { padding-bottom: 4px !important; margin-bottom: 4px !important; }
+      .topbar { margin-bottom: 8px !important; }
+      .greeting h2 { font-size: 15px !important; }
+      .donut-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
+      .donut-ring { width: 62px !important; height: 62px !important; }
+      .console-box { max-height: 220px !important; min-height: 130px !important; }
+    }
+    .update-pulse {
+      border-color: rgba(245, 158, 11, 0.65) !important;
+      background: rgba(245, 158, 11, 0.18) !important;
+      color: #fde68a !important;
+      animation: pulse 1.4s infinite;
+    }
+    /* ============================================================
+       v8.2 ULTRA-PREMIUM GLASS NAV, MENU BAR, ZOOM & CONSOLE
+       ============================================================ */
+    .quick-menu-bar {
+      display: flex; align-items: center; gap: 3px;
+      background: rgba(15, 30, 62, 0.55);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      border-radius: 99px; padding: 2px 4px;
+      backdrop-filter: blur(14px); flex-shrink: 0;
+    }
+    .qm-btn {
+      border: none; background: transparent; color: #e0f2fe;
+      width: 24px; height: 24px; border-radius: 99px;
+      display: grid; place-items: center; font-size: 13px; font-weight: 800;
+      cursor: pointer; transition: background 0.16s, transform 0.12s;
+    }
+    .qm-btn:hover { background: rgba(56, 189, 248, 0.24); }
+    .qm-btn:active { transform: scale(0.90); }
+    .qm-zoom { font-family: var(--mono); font-size: 9.5px; color: #7dd3fc; min-width: 30px; text-align: center; font-weight: 700; }
+    .qm-upd { background: rgba(56, 189, 248, 0.16); font-size: 11px; }
+
+    /* Console wrapper + Jump-to-Bottom + Fullscreen */
+    .con-wrap { position: relative; width: 100%; }
+    .console-box {
+      font-size: 10.6px !important; line-height: 1.48 !important; padding: 11px 11px !important;
+      max-height: 58dvh !important; min-height: 260px !important;
+    }
+    .jump-bottom-btn {
+      position: absolute; right: 12px; bottom: 12px; z-index: 5;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(37, 99, 235, 0.92));
+      color: #fff; font: inherit; font-size: 11px; font-weight: 800;
+      padding: 6px 12px; border-radius: 99px; cursor: pointer;
+      box-shadow: 0 8px 22px rgba(14, 165, 233, 0.42);
+      display: none; align-items: center; gap: 4px;
+      animation: fadeUp 0.18s ease;
+    }
+    .jump-bottom-btn.show { display: inline-flex; }
+    .con-wrap.is-fs {
+      position: fixed; inset: 0; z-index: 180;
+      background: #030712; padding: 12px; display: flex; flex-direction: column;
+    }
+    .con-wrap.is-fs .console-box {
+      flex: 1; max-height: none !important; height: 100% !important;
+      font-size: 11px !important;
+    }
+    .fs-exit-bar {
+      display: none; justify-content: space-between; align-items: center; margin-bottom: 8px;
+    }
+    .con-wrap.is-fs .fs-exit-bar { display: flex; }
+
+    /* Sleek Premium Mobile Nav Bar */
+    @media (max-width: 780px) {
+      .sb-brand { flex-wrap: nowrap; padding: 2px 2px 8px !important; }
+      .nav-wrap {
+        background: rgba(6, 14, 30, 0.65);
+        border: 1px solid rgba(125, 211, 252, 0.16);
+        border-radius: 14px;
+        padding: 4px !important;
+        gap: 4px !important;
+        backdrop-filter: blur(18px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+      }
+      .nav-item {
+        height: 32px !important; padding: 0 11px !important; font-size: 11.5px !important;
+        border-radius: 10px !important; background: transparent !important;
+        border: 1px solid transparent !important; letter-spacing: -0.01em;
+      }
+      .nav-item.active {
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.30), rgba(37, 99, 235, 0.28)) !important;
+        border: 1px solid rgba(125, 211, 252, 0.45) !important;
+        box-shadow: 0 4px 14px rgba(14, 165, 233, 0.28) !important;
+        color: #f0f9ff !important;
+      }
+      .console-box { font-size: 10px !important; line-height: 1.44 !important; max-height: 54dvh !important; }
+      .card { padding: 11px 10px !important; }
+      .main { padding: 10px 8px 26px !important; }
+    }
   </style>
 </head>
 <body>
@@ -798,9 +901,9 @@
   <div id="loginOverlay">
     <form class="login-card" id="loginForm" autocomplete="off">
       <div class="login-brand">
-        <img src="/logo.png" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
+        <img src="/logo.png?v=81" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
         <div>
-          <h1>PeakPanel Web OS</h1>
+          <h1>PKSMP Panel</h1>
           <p>PeakSMP Lifesteal · Owner Command Center</p>
         </div>
       </div>
@@ -821,11 +924,19 @@
   <!-- App Shell -->
   <div class="shell">
     <aside class="sidebar">
-      <div class="sb-brand">
-        <img src="/logo.png" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
-        <div>
-          <div class="sb-title">PeakPanel OS</div>
-          <div class="sb-sub">v8.0 · Blue Glass OS</div>
+      <div class="sb-brand" style="justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+          <img src="/logo.png?v=81" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
+          <div style="min-width:0;">
+            <div class="sb-title">PKSMP Panel</div>
+            <div class="sb-sub">v8.2 · Ultra Glass</div>
+          </div>
+        </div>
+        <div class="quick-menu-bar">
+          <button class="qm-btn" id="zoomOutBtn" title="Zoom Out">−</button>
+          <span class="qm-zoom" id="zoomLabel">100%</span>
+          <button class="qm-btn" id="zoomInBtn" title="Zoom In">+</button>
+          <button class="qm-btn qm-upd" id="quickUpdateBtn" title="Force Update App">🔄</button>
         </div>
       </div>
 
@@ -863,7 +974,8 @@
             <span id="statusText">CHECKING</span>
           </div>
           <button class="btn btn-sm" id="alertsBtn" title="Enable live notifications">🔔 Alerts</button>
-          <button class="btn btn-sm btn-primary" id="installAppBtn" style="display:none;">⬇ Install App</button>
+          <button class="btn btn-sm btn-primary" id="installAppBtn">📲 Install App</button>
+          <button class="btn btn-sm" id="updateAppBtn" style="display:none;">🔄 Update App</button>
           <span class="live-badge" title="Auto-syncing live every 1 second"><i></i>LIVE 1s</span>
           <button class="btn btn-sm" id="refreshAllBtn">🔄 Refresh</button>
           <button class="btn btn-sm btn-danger" id="topLogoutBtn" style="display:none;">🔒 Lock</button>
@@ -1180,10 +1292,15 @@
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button class="btn btn-sm" onclick="selectBox('fullConsole')">✅ Select</button>
               <button class="btn btn-sm" onclick="copyBox('fullConsole','Console logs')">📋 Copy</button>
+              <button class="btn btn-sm" id="conFsBtn">⛶ Full</button>
               <button class="btn btn-sm" id="refreshLogsBtn">⚡ Live</button>
             </div>
           </div>
-          <div class="console-box" id="fullConsole">Loading logs...</div>
+          <div class="con-wrap" id="conWrap">
+            <div class="fs-exit-bar"><span class="live-badge"><i></i>FULLSCREEN CONSOLE</span><button class="btn btn-sm btn-danger" id="conFsExitBtn">✖ Exit</button></div>
+            <div class="console-box" id="fullConsole">Loading logs...</div>
+            <button class="jump-bottom-btn" id="jumpBottomBtn" title="Jump to latest logs">⬇ Latest</button>
+          </div>
           <form class="cmd-bar" id="cmdForm">
             <input class="input" id="cmdInput" placeholder="Enter console command without leading / (e.g. list, save-all)" autocomplete="off" />
             <button class="btn btn-primary" type="submit">Send</button>
@@ -1430,6 +1547,7 @@
         if (!state.pp) loadPeakPanel(false);
       } else if (tab === "console") {
         loadLogs();
+        setTimeout(() => { const c = $("#fullConsole"); if (c) c.scrollTop = c.scrollHeight; }, 120);
       } else if (tab === "files") {
         loadFiles(state.fmDir);
       } else if (tab === "allocations") {
@@ -1536,9 +1654,13 @@
         if (/joined the game|Done \(/i.test(line)) return `<span class="log-join">${safe}</span>`;
         return safe;
       }).join("\n");
-      const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+      const firstLoad = !container.dataset.inited;
+      const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 90;
       container.innerHTML = html;
-      if (atBottom) container.scrollTop = container.scrollHeight;
+      if (firstLoad || atBottom) {
+        container.scrollTop = container.scrollHeight;
+        container.dataset.inited = "1";
+      }
     }
 
     // Smooth SVG Area Sparkline
@@ -2423,13 +2545,73 @@
       const btn = $("#installAppBtn");
       if (btn) btn.style.display = "inline-flex";
     });
-    $("#installAppBtn")?.addEventListener("click", async () => {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice.catch(() => {});
-      deferredInstallPrompt = null;
-      $("#installAppBtn").style.display = "none";
+    const APP_VERSION = "8.2.0";
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+    function syncInstallUpdateUI() {
+      const inst = $("#installAppBtn");
+      const upd = $("#updateAppBtn");
+      if (!inst || !upd) return;
+      if (isStandalone) {
+        inst.style.display = "none";
+        upd.style.display = "inline-flex";
+      } else {
+        inst.style.display = "inline-flex";
+        upd.style.display = "none";
+      }
+    }
+    syncInstallUpdateUI();
+
+    window.addEventListener("appinstalled", () => {
+      toast("PKSMP Panel installed!");
+      const inst = $("#installAppBtn"), upd = $("#updateAppBtn");
+      if (inst) inst.style.display = "none";
+      if (upd) upd.style.display = "inline-flex";
     });
+
+    $("#installAppBtn")?.addEventListener("click", async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice.catch(() => {});
+        deferredInstallPrompt = null;
+        return;
+      }
+      alert("Install PKSMP Panel:\n• Samsung Internet: Menu (≡) → Add page to → App screen\n• Chrome: Menu (⋮) → Install app / Add to Home screen\n• iPhone/iPad: Share → Add to Home Screen");
+    });
+
+    async function forceUpdateApp() {
+      toast("Updating PKSMP Panel...");
+      try {
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+      } catch {}
+      const sep = location.search ? "&" : "?";
+      location.replace(location.pathname + location.search + sep + "v=" + Date.now());
+    }
+    $("#updateAppBtn")?.addEventListener("click", forceUpdateApp);
+
+    async function checkForNewVersion() {
+      try {
+        const res = await fetch("/health?t=" + Date.now(), { cache: "no-store" });
+        const d = await res.json();
+        if (d.version && d.version !== APP_VERSION) {
+          const upd = $("#updateAppBtn");
+          if (upd) {
+            upd.style.display = "inline-flex";
+            upd.textContent = `⚡ Update v${d.version}`;
+            upd.classList.add("update-pulse");
+          }
+        }
+      } catch {}
+    }
+    setInterval(checkForNewVersion, 30000);
+    setTimeout(checkForNewVersion, 4000);
 
     // ============================================================
     // Smart Live Browser Notifications
@@ -2455,9 +2637,9 @@
       try {
         const reg = await navigator.serviceWorker?.getRegistration();
         if (reg && reg.showNotification) {
-          reg.showNotification(title, { body, icon: "/logo.png", badge: "/logo.png", vibrate: [180, 80, 180] });
+          reg.showNotification(title, { body, icon: "/logo.png?v=81", badge: "/logo.png?v=81", vibrate: [180, 80, 180] });
         } else {
-          new Notification(title, { body, icon: "/logo.png" });
+          new Notification(title, { body, icon: "/logo.png?v=81" });
         }
       } catch {}
     }
@@ -2672,6 +2854,37 @@
           <div class="detail-row"><span>Username</span><strong style="cursor:pointer;" onclick="navigator.clipboard.writeText('${user}').then(()=>toast('SFTP Username copied!'))">${esc(user)} 📋</strong></div>`;
       }
     }
+
+    // ============================================================
+    // v8.2 Zoom Controls, Console Jump-to-Bottom, Fullscreen & Quick Update
+    // ============================================================
+    let curZoom = Number(localStorage.getItem("pksmp_zoom") || "100");
+    function applyZoom(z) {
+      curZoom = Math.max(75, Math.min(125, z));
+      document.documentElement.style.zoom = `${curZoom}%`;
+      if ($("#zoomLabel")) $("#zoomLabel").textContent = `${curZoom}%`;
+      localStorage.setItem("pksmp_zoom", String(curZoom));
+    }
+    applyZoom(curZoom);
+    $("#zoomInBtn")?.addEventListener("click", () => applyZoom(curZoom + 5));
+    $("#zoomOutBtn")?.addEventListener("click", () => applyZoom(curZoom - 5));
+    $("#quickUpdateBtn")?.addEventListener("click", () => {
+      if (typeof forceUpdateApp === "function") forceUpdateApp();
+      else location.reload();
+    });
+
+    const fc = $("#fullConsole");
+    const jb = $("#jumpBottomBtn");
+    fc?.addEventListener("scroll", () => {
+      const dist = fc.scrollHeight - fc.scrollTop - fc.clientHeight;
+      jb?.classList.toggle("show", dist > 120);
+    });
+    jb?.addEventListener("click", () => {
+      if (fc) fc.scrollTo({ top: fc.scrollHeight, behavior: "smooth" });
+    });
+
+    $("#conFsBtn")?.addEventListener("click", () => $("#conWrap")?.classList.add("is-fs"));
+    $("#conFsExitBtn")?.addEventListener("click", () => $("#conWrap")?.classList.remove("is-fs"));
 
     checkAuth();
   </script>
