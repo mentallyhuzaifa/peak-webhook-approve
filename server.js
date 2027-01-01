@@ -2,32 +2,38 @@ import express from "express";
 import cors from "cors";
 import multer from "multer";
 import crypto from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import initSqlJs from "sql.js";
 
 // ============================================================
-// PeakWebhookApprove v2.0.0 (Hardened) — peaksmp.store
-// Security & reliability fixes:
-//  - Strict RANK allowlist + Season 3 mapping (aurora..frostborn)
-//  - Command-injection proof duration & username validation
-//  - Crate Key order guard (prevents wrong LuckPerms commands)
-//  - Per-IP rate limiting (order + apply + action endpoints)
-//  - Max-memory cap (FIFO eviction) + image MIME allowlist
-//  - Timing-safe admin key comparison + no-referrer headers
-//  - Locked CORS to peaksmp.store
-//  - allowed_mentions: { parse: [] } on Discord payloads (no @everyone abuse)
-//  - TEST_MODE defaults to false
-//  - Java (<name>) + Bedrock (.<name>) dual delivery
+// PeakPanel Web OS v3.0.0 — PeakSMP Lifesteal + Store Backend
+// Exact owner-only unified command center:
+//  - Hardened owner session auth (ADMIN_KEY -> HttpOnly cookie)
+//  - Optional TOTP 2FA (set ADMIN_TOTP_SECRET env var to enable)
+//  - Brute-force IP lockout (5 failed attempts -> 15 min lock)
+//  - Live Pterodactyl status, ops.json, console & logs/latest.log
+//  - Live sql.js reader for /plugins/PeakPanel/peekpanel.db
+//    (pp_players, pp_backups, pp_homes, pp_audit, pp_server_events, pp_daily_joins)
+//  - Preserves 100% of peaksmp.store webhook endpoints (v2.0.0 hardened)
 // ============================================================
 
-const VERSION = "2.0.0";
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const VERSION = "3.0.0";
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
 const ACTION_SECRET = process.env.ACTION_SECRET || crypto.randomBytes(24).toString("hex");
 const ADMIN_KEY = process.env.ADMIN_KEY || ACTION_SECRET;
+const ADMIN_TOTP_SECRET = (process.env.ADMIN_TOTP_SECRET || "").trim().replace(/\s+/g, "").toUpperCase();
 const STORE_SECRET = process.env.STORE_SECRET || "";
+const SESSION_COOKIE = "pp_session";
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
 if (!process.env.ACTION_SECRET) {
-  console.warn("[WARN] ACTION_SECRET not set in env — approve links will reset on restart!");
+  console.warn("[WARN] ACTION_SECRET not set in env — approve links & sessions will reset on restart!");
 }
 
 const TEST_MODE = (process.env.TEST_MODE || "false").toLowerCase() === "true";
@@ -62,9 +68,23 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]);
 
-// Bounded in-memory order store (prevents RAM exhaustion DoS)
+// Bounded in-memory stores
 const MAX_ORDERS = 30;
 const orders = new Map();
+const securityEvents = []; // Last 40 login/security events
+const loginLocks = new Map(); // ip -> { count, lockedUntil }
+const metricsHistory = []; // Rolling telemetry snapshots (up to 48 points)
+
+function recordSecurityEvent(type, ip, detail) {
+  securityEvents.unshift({
+    type,
+    ip,
+    detail: String(detail || "").slice(0, 120),
+    time: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: true }),
+    ts: Date.now(),
+  });
+  if (securityEvents.length > 40) securityEvents.length = 40;
+}
 
 function saveOrder(order) {
   orders.set(order.orderId, order);
@@ -74,11 +94,15 @@ function saveOrder(order) {
   }
 }
 
+function getClientIp(req) {
+  return String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+}
+
 // Lightweight per-IP rate limiter
 const rateBuckets = new Map();
 function makeLimiter(maxReq, windowMs) {
   return (req, res, next) => {
-    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+    const ip = getClientIp(req);
     const key = `${req.path}:${ip}`;
     const now = Date.now();
     const list = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
@@ -135,7 +159,7 @@ function resolveTargetRank(boughtRank) {
   for (const key of ["frostborn", "snowflake", "glacier", "blizzard", "aurora", "test"]) {
     if (raw.includes(key)) return RANK_MAP[key];
   }
-  return null; // Reject unknown ranks safely
+  return null;
 }
 
 function signAction(orderId, action) {
@@ -159,8 +183,112 @@ function setSecurityHeaders(res) {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
 }
 
+// ============================================================
+// Owner Session Cookie + Optional TOTP (RFC 6238)
+// ============================================================
+function parseCookies(req) {
+  const out = {};
+  const raw = String(req.headers.cookie || "");
+  if (!raw) return out;
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx < 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    try { out[k] = decodeURIComponent(v); } catch { out[k] = v; }
+  }
+  return out;
+}
+
+function makeSessionToken() {
+  const exp = Date.now() + SESSION_TTL_MS;
+  const nonce = crypto.randomBytes(12).toString("hex");
+  const payload = `${exp}.${nonce}`;
+  const sig = crypto.createHmac("sha256", `${ACTION_SECRET}:${ADMIN_KEY}`).update(payload).digest("hex");
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== "string") return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  const [expStr, nonce, sig] = parts;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || Date.now() > exp) return false;
+  const expected = crypto.createHmac("sha256", `${ACTION_SECRET}:${ADMIN_KEY}`).update(`${expStr}.${nonce}`).digest("hex");
+  return safeEq(sig, expected);
+}
+
+function setSessionCookie(res, token, req) {
+  const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
+  const attrs = [
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    "HttpOnly",
+    "SameSite=Strict",
+    "Path=/",
+    `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`,
+  ];
+  if (isHttps) attrs.push("Secure");
+  res.setHeader("Set-Cookie", attrs.join("; "));
+}
+
+function clearSessionCookie(res) {
+  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
+}
+
+function base32ToBuffer(base32) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of base32.replace(/=+$/, "")) {
+    const val = alphabet.indexOf(ch);
+    if (val === -1) continue;
+    bits += val.toString(2).padStart(5, "0");
+  }
+  const bytes = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) {
+    bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  }
+  return Buffer.from(bytes);
+}
+
+function verifyTotp(code, secret) {
+  if (!secret) return true;
+  const clean = String(code || "").replace(/\s+/g, "");
+  if (!/^\d{6}$/.test(clean)) return false;
+  const key = base32ToBuffer(secret);
+  const counter = Math.floor(Date.now() / 30000);
+  for (const delta of [-1, 0, 1]) {
+    const buf = Buffer.alloc(8);
+    buf.writeBigUInt64BE(BigInt(counter + delta));
+    const hmac = crypto.createHmac("sha1", key).update(buf).digest();
+    const offset = hmac[hmac.length - 1] & 0x0f;
+    const bin = ((hmac[offset] & 0x7f) << 24) | ((hmac[offset + 1] & 0xff) << 16) | ((hmac[offset + 2] & 0xff) << 8) | (hmac[offset + 3] & 0xff);
+    const otp = String(bin % 1000000).padStart(6, "0");
+    if (safeEq(otp, clean)) return true;
+  }
+  return false;
+}
+
+function isAuthed(req) {
+  const cookies = parseCookies(req);
+  if (verifySessionToken(cookies[SESSION_COOKIE])) return true;
+  const headerKey = req.get("X-Admin-Key");
+  if (headerKey && safeEq(headerKey, ADMIN_KEY)) return true;
+  return false;
+}
+
+function requirePanelAuth(req, res, next) {
+  setSecurityHeaders(res);
+  if (isAuthed(req)) return next();
+  return res.status(401).json({ ok: false, error: "unauthorized" });
+}
+
+// ============================================================
+// Discord Webhook & Store Delivery Helpers (unchanged core)
+// ============================================================
 function webhookCandidates(baseUrl) {
   if (!baseUrl) return [];
   const hosts = [
@@ -175,7 +303,7 @@ async function sendDiscordPayload(payload, files = []) {
   if (!DISCORD_WEBHOOK_URL) throw new Error("DISCORD_WEBHOOK_URL is not configured");
   const safePayload = {
     ...structuredClone(payload),
-    allowed_mentions: { parse: [] }, // Blocks @everyone / @here / role ping abuse
+    allowed_mentions: { parse: [] },
   };
   const candidates = webhookCandidates(DISCORD_WEBHOOK_URL);
   let lastErr = null;
@@ -226,6 +354,35 @@ async function sendDiscordPayload(payload, files = []) {
   throw lastErr || new Error("Discord delivery failed");
 }
 
+async function pteroRequest(apiPath, opts = {}) {
+  if (!PTERO_API_KEY) throw new Error("PTERO_API_KEY missing");
+  const res = await fetch(`${PTERO_URL}/api/client/servers/${PTERO_SERVER_ID}${apiPath}`, {
+    ...opts,
+    headers: {
+      Authorization: `Bearer ${PTERO_API_KEY}`,
+      Accept: "application/json",
+      ...(opts.body ? { "Content-Type": "application/json" } : {}),
+      ...(opts.headers || {}),
+    },
+    signal: AbortSignal.timeout(15000),
+  });
+  return res;
+}
+
+async function sendConsoleCmd(cmd) {
+  const clean = String(cmd || "").replace(/[\r\n]/g, "").trim();
+  if (!clean || clean.length > 260) throw new Error("Invalid command");
+  const res = await pteroRequest("/command", {
+    method: "POST",
+    body: JSON.stringify({ command: clean }),
+  });
+  if (!res.ok && res.status !== 204) {
+    const errTxt = await res.text().catch(() => "");
+    throw new Error(`Pterodactyl API error (${res.status}): ${errTxt.slice(0, 200)}`);
+  }
+  return clean;
+}
+
 async function deliverRank(order) {
   if (!PTERO_API_KEY) throw new Error("PTERO_API_KEY missing");
   if (isCrateKeyOrder(order.itemLabel)) {
@@ -246,19 +403,7 @@ async function deliverRank(order) {
     const cmd = dur
       ? `lp user ${t} parent addtemp ${targetRank} ${dur}`
       : `lp user ${t} parent add ${targetRank}`;
-    const res = await fetch(`${PTERO_URL}/api/client/servers/${PTERO_SERVER_ID}/command`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${PTERO_API_KEY}`,
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ command: cmd }),
-    });
-    if (!res.ok && res.status !== 204) {
-      const errTxt = await res.text().catch(() => "");
-      throw new Error(`Pterodactyl API error (${res.status}): ${errTxt.slice(0, 200)}`);
-    }
+    await sendConsoleCmd(cmd);
   }
 
   const announceMsg = JSON.stringify([
@@ -269,15 +414,7 @@ async function deliverRank(order) {
     { text: targetRank, color: "green", bold: true },
     { text: " rank mil gayi! (peaksmp.store)", color: "gray" },
   ]);
-  await fetch(`${PTERO_URL}/api/client/servers/${PTERO_SERVER_ID}/command`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${PTERO_API_KEY}`,
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ command: `tellraw @a ${announceMsg}` }),
-  }).catch(() => {});
+  await sendConsoleCmd(`tellraw @a ${announceMsg}`).catch(() => {});
 
   return { playerName, targetRank };
 }
@@ -285,12 +422,181 @@ async function deliverRank(order) {
 function htmlPage(title, color, heading, bodyText) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escHtml(title)}</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif;padding:20px}
-.card{max-width:440px;width:100%;background:#1e293b;border:1px solid ${escHtml(color)};border-radius:16px;padding:28px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,.4)}
-h1{margin:0 0 10px;color:${escHtml(color)};font-size:24px}p{margin:0;color:#cbd5e1;line-height:1.5}</style></head>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#060907;color:#f2f7f4;font-family:system-ui,sans-serif;padding:20px}
+.card{max-width:440px;width:100%;background:#0d1310;border:1px solid ${escHtml(color)};border-radius:16px;padding:28px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+h1{margin:0 0 10px;color:${escHtml(color)};font-size:24px}p{margin:0;color:#9fb2a8;line-height:1.5}</style></head>
 <body><div class="card"><h1>${escHtml(heading)}</h1><p>${bodyText}</p></div></body></html>`;
 }
 
+// ============================================================
+// Live PeakPanel SQLite Reader (sql.js, cached 25s)
+// ============================================================
+let SQL = null;
+let ppCache = { ts: 0, data: null, error: "" };
+const PP_CACHE_MS = 25000;
+
+async function getSqlEngine() {
+  if (!SQL) {
+    SQL = await initSqlJs();
+  }
+  return SQL;
+}
+
+function queryRows(db, sql, params = []) {
+  try {
+    const stmt = db.prepare(sql);
+    stmt.bind(params);
+    const rows = [];
+    while (stmt.step()) rows.push(stmt.getAsObject());
+    stmt.free();
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+function queryCount(db, table) {
+  try {
+    const res = db.exec(`SELECT COUNT(*) AS c FROM ${table}`);
+    return res[0]?.values?.[0]?.[0] || 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function fetchPeakPanelDb(force = false) {
+  const now = Date.now();
+  if (!force && ppCache.data && now - ppCache.ts < PP_CACHE_MS) {
+    return ppCache.data;
+  }
+  try {
+    const dlRes = await pteroRequest(`/files/download?file=${encodeURIComponent("/plugins/PeakPanel/peekpanel.db")}`);
+    if (!dlRes.ok) throw new Error(`Download URL error (${dlRes.status})`);
+    const dlJson = await dlRes.json();
+    const url = dlJson?.attributes?.url;
+    if (!url) throw new Error("Missing download URL");
+
+    const fileRes = await fetch(url, { signal: AbortSignal.timeout(25000) });
+    if (!fileRes.ok) throw new Error(`DB fetch error (${fileRes.status})`);
+    const buf = new Uint8Array(await fileRes.arrayBuffer());
+
+    const SqlEngine = await getSqlEngine();
+    const db = new SqlEngine.Database(buf);
+
+    const players = queryRows(
+      db,
+      `SELECT uuid, name, first_join, last_join, last_logout, playtime_ms, last_world,
+              ROUND(last_x, 1) AS last_x, ROUND(last_y, 1) AS last_y, ROUND(last_z, 1) AS last_z,
+              kills, deaths, blocks_mined, mobs_killed, last_hearts, last_xp
+       FROM pp_players ORDER BY last_join DESC LIMIT 120`
+    );
+
+    const audit = queryRows(
+      db,
+      `SELECT id, actor_name, is_op, category, target, details, timestamp_ms, ist_time
+       FROM pp_audit ORDER BY timestamp_ms DESC LIMIT 200`
+    );
+
+    const backups = queryRows(
+      db,
+      `SELECT id, uuid, player_name, type, timestamp_ms, ist_time, reason, killer, world,
+              ROUND(x, 1) AS x, ROUND(y, 1) AS y, ROUND(z, 1) AS z,
+              xp_level, item_count, restored, restored_by, restored_at
+       FROM pp_backups ORDER BY timestamp_ms DESC LIMIT 180`
+    );
+
+    const homes = queryRows(
+      db,
+      `SELECT h.uuid, h.name, h.world, ROUND(h.x, 1) AS x, ROUND(h.y, 1) AS y, ROUND(h.z, 1) AS z,
+              p.name AS player_name
+       FROM pp_homes h LEFT JOIN pp_players p ON p.uuid = h.uuid LIMIT 150`
+    );
+
+    const serverEvents = queryRows(
+      db,
+      `SELECT id, event_type, ist_time, uptime_ms, details FROM pp_server_events ORDER BY timestamp_ms DESC LIMIT 40`
+    );
+
+    const counts = {
+      players: queryCount(db, "pp_players"),
+      backups: queryCount(db, "pp_backups"),
+      homes: queryCount(db, "pp_homes"),
+      audit: queryCount(db, "pp_audit"),
+      events: queryCount(db, "pp_server_events"),
+      daily_joins: queryCount(db, "pp_daily_joins"),
+    };
+
+    const categories = {};
+    for (const row of audit) {
+      const cat = String(row.category || "OTHER");
+      categories[cat] = (categories[cat] || 0) + 1;
+    }
+
+    db.close();
+
+    const data = { ok: true, syncedAt: new Date().toISOString(), counts, categories, players, audit, backups, homes, serverEvents };
+    ppCache = { ts: now, data, error: "" };
+    return data;
+  } catch (err) {
+    ppCache.error = err.message;
+    if (ppCache.data) return { ...ppCache.data, stale: true, error: err.message };
+    return {
+      ok: false,
+      error: err.message,
+      counts: { players: 0, backups: 0, homes: 0, audit: 0, events: 0, daily_joins: 0 },
+      categories: {},
+      players: [],
+      audit: [],
+      backups: [],
+      homes: [],
+      serverEvents: [],
+    };
+  }
+}
+
+async function fetchOpsList() {
+  try {
+    const res = await pteroRequest(`/files/contents?file=${encodeURIComponent("/ops.json")}`);
+    if (!res.ok) return [];
+    const text = await res.text();
+    const parsed = JSON.parse(text);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function fetchLatestLog(maxLines = 180) {
+  try {
+    const res = await pteroRequest(`/files/contents?file=${encodeURIComponent("/logs/latest.log")}`);
+    if (!res.ok) return { lines: [], onlineEstimate: [] };
+    const text = await res.text();
+    const allLines = text.split(/\r?\n/).filter(Boolean);
+    const tail = allLines.slice(-maxLines);
+
+    // Estimate currently online players from join/leave log lines
+    const online = new Set();
+    for (const line of allLines) {
+      const joinM = line.match(/]:\s+([a-zA-Z0-9_.]{1,18})\s+joined the game/i);
+      if (joinM) online.add(joinM[1]);
+      const leftM = line.match(/]:\s+([a-zA-Z0-9_.]{1,18})\s+left the game/i);
+      if (leftM) online.delete(leftM[1]);
+      const listM = line.match(/online:\s*(.*)$/i);
+      if (listM && line.includes("There are")) {
+        online.clear();
+        const names = listM[1].split(",").map((s) => s.trim()).filter((s) => /^[a-zA-Z0-9_.]{1,18}$/.test(s));
+        names.forEach((n) => online.add(n));
+      }
+    }
+    return { lines: tail, onlineEstimate: [...online] };
+  } catch {
+    return { lines: [], onlineEstimate: [] };
+  }
+}
+
+// ============================================================
+// Express App
+// ============================================================
 const app = express();
 app.disable("x-powered-by");
 app.use(cors({
@@ -302,23 +608,294 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "256kb" }));
 
+// Public health check
 app.get("/health", (_req, res) => {
   res.json({
     ok: true,
-    service: "PeakWebhookApprove",
+    service: "PeakPanelWebOS",
     version: VERSION,
     test_mode: TEST_MODE,
     test_rank: TEST_RANK,
     ranks_allowlist: [...ALLOWED_RANKS],
     webhook_configured: Boolean(DISCORD_WEBHOOK_URL),
     ptero_configured: Boolean(PTERO_API_KEY),
+    totp_enabled: Boolean(ADMIN_TOTP_SECRET),
     orders_stored: orders.size,
   });
 });
 
+// Serve the sleek owner dashboard at /, /admin, /panel
+const indexHtmlPath = path.join(__dirname, "public", "index.html");
+for (const route of ["/", "/admin", "/panel"]) {
+  app.get(route, (req, res) => {
+    setSecurityHeaders(res);
+    // Support legacy ?key= auto-login silently (then redirects cleanly to strip key from URL!)
+    if (req.query.key && safeEq(req.query.key, ADMIN_KEY) && !ADMIN_TOTP_SECRET) {
+      setSessionCookie(res, makeSessionToken(), req);
+      recordSecurityEvent("login_key_link", getClientIp(req), "Auto-upgraded ?key= to HttpOnly cookie");
+      return res.redirect(route === "/" ? "/panel" : route);
+    }
+    res.sendFile(indexHtmlPath);
+  });
+}
+
+// Auth Endpoints
+app.get("/api/panel/me", (req, res) => {
+  setSecurityHeaders(res);
+  res.json({
+    ok: true,
+    authenticated: isAuthed(req),
+    totpRequired: Boolean(ADMIN_TOTP_SECRET),
+    version: VERSION,
+    serverId: PTERO_SERVER_ID,
+    serverIp: "pksmp.lol:25579",
+  });
+});
+
+app.post("/api/panel/login", makeLimiter(15, 15 * 60 * 1000), (req, res) => {
+  setSecurityHeaders(res);
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const lock = loginLocks.get(ip);
+  if (lock && lock.lockedUntil > now) {
+    const mins = Math.ceil((lock.lockedUntil - now) / 60000);
+    recordSecurityEvent("login_blocked", ip, `Locked out (${mins}m left)`);
+    return res.status(429).json({ ok: false, error: `Locked for ${mins} minute(s) due to failed attempts.` });
+  }
+
+  const key = String(req.body?.key || "").trim();
+  const totp = String(req.body?.totp || "").trim();
+
+  if (!key || !safeEq(key, ADMIN_KEY)) {
+    const count = (lock?.count || 0) + 1;
+    const lockedUntil = count >= 5 ? now + 15 * 60 * 1000 : 0;
+    loginLocks.set(ip, { count, lockedUntil });
+    recordSecurityEvent("login_failed", ip, `Bad password (attempt ${count}/5)`);
+    return res.status(403).json({ ok: false, error: count >= 5 ? "Too many attempts. IP locked 15 min." : `Wrong key (${count}/5 attempts).` });
+  }
+
+  if (ADMIN_TOTP_SECRET && !verifyTotp(totp, ADMIN_TOTP_SECRET)) {
+    const count = (lock?.count || 0) + 1;
+    const lockedUntil = count >= 5 ? now + 15 * 60 * 1000 : 0;
+    loginLocks.set(ip, { count, lockedUntil });
+    recordSecurityEvent("totp_failed", ip, `Invalid 2FA code (${count}/5)`);
+    return res.status(403).json({ ok: false, error: "Invalid 6-digit 2FA code." });
+  }
+
+  loginLocks.delete(ip);
+  setSessionCookie(res, makeSessionToken(), req);
+  recordSecurityEvent("login_ok", ip, "Owner signed in");
+  return res.json({ ok: true });
+});
+
+app.post("/api/panel/logout", (req, res) => {
+  setSecurityHeaders(res);
+  clearSessionCookie(res);
+  recordSecurityEvent("logout", getClientIp(req), "Owner signed out");
+  res.json({ ok: true });
+});
+
+// Protected Dashboard Telemetry Overview
+app.get("/api/panel/overview", requirePanelAuth, async (_req, res) => {
+  try {
+    const [resApi, ops, logInfo, ppData] = await Promise.all([
+      pteroRequest("/resources").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetchOpsList(),
+      fetchLatestLog(120),
+      fetchPeakPanelDb(false),
+    ]);
+
+    const attr = resApi?.attributes || {};
+    const resources = attr.resources || {};
+    const state = attr.current_state || "unknown";
+    const ramUsedGb = Number(((resources.memory_bytes || 0) / 1073741824).toFixed(2));
+    const diskUsedGb = Number(((resources.disk_bytes || 0) / 1073741824).toFixed(2));
+    const cpuPct = Number((resources.cpu_absolute || 0).toFixed(1));
+    const uptimeSec = Math.floor((resources.uptime || 0) / 1000);
+
+    // Record live metric point for sparkline
+    const nowLabel = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false });
+    metricsHistory.push({ label: nowLabel, cpu: cpuPct, ram: ramUsedGb, players: logInfo.onlineEstimate.length });
+    if (metricsHistory.length > 36) metricsHistory.shift();
+
+    const pendingOrders = [...orders.values()].filter((o) => o.status === "pending").length;
+
+    res.json({
+      ok: true,
+      server: {
+        name: "PeakSMP Lifesteal",
+        id: PTERO_SERVER_ID,
+        ip: "pksmp.lol:25579",
+        node: "Quantum · Ryzen 9 5900X",
+        state,
+        ramUsedGb,
+        ramLimitGb: 16,
+        cpuPct,
+        cpuLimitPct: 500,
+        diskUsedGb,
+        diskLimitGb: 80,
+        uptimeSec,
+        netRxMb: Number(((resources.network_rx_bytes || 0) / 1048576).toFixed(1)),
+        netTxMb: Number(((resources.network_tx_bytes || 0) / 1048576).toFixed(1)),
+      },
+      onlinePlayers: logInfo.onlineEstimate,
+      ops,
+      counts: ppData.counts,
+      pendingOrders,
+      totalOrders: orders.size,
+      history: metricsHistory,
+      recentAudit: (ppData.audit || []).slice(0, 8),
+      recentEvents: (ppData.serverEvents || []).slice(0, 6),
+      logsTail: logInfo.lines.slice(-60),
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Full PeakPanel SQLite data (cached 25s, ?force=1 refreshes)
+app.get("/api/panel/peakpanel", requirePanelAuth, async (req, res) => {
+  const force = req.query.force === "1";
+  const data = await fetchPeakPanelDb(force);
+  res.json(data);
+});
+
+// Live Console Logs
+app.get("/api/panel/logs", requirePanelAuth, async (req, res) => {
+  const lines = Math.min(400, Math.max(40, Number(req.query.lines || 180)));
+  const data = await fetchLatestLog(lines);
+  res.json({ ok: true, ...data });
+});
+
+// Send Console Command
+app.post("/api/panel/command", requirePanelAuth, makeLimiter(40, 60 * 1000), async (req, res) => {
+  try {
+    const cmd = await sendConsoleCmd(req.body?.command);
+    recordSecurityEvent("console_cmd", getClientIp(req), `/${cmd.slice(0, 80)}`);
+    res.json({ ok: true, command: cmd });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// Power Signals (start, stop, restart)
+app.post("/api/panel/power", requirePanelAuth, makeLimiter(10, 60 * 1000), async (req, res) => {
+  const signal = String(req.body?.signal || "").toLowerCase();
+  if (!["start", "stop", "restart"].includes(signal)) {
+    return res.status(400).json({ ok: false, error: "Invalid signal" });
+  }
+  try {
+    const r = await pteroRequest("/power", {
+      method: "POST",
+      body: JSON.stringify({ signal }),
+    });
+    if (!r.ok && r.status !== 204) throw new Error(`Power API error (${r.status})`);
+    recordSecurityEvent("power_signal", getClientIp(req), signal.toUpperCase());
+    res.json({ ok: true, signal });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Quick Player Action (kick, ban, unban, op, deop, heal, rank)
+app.post("/api/panel/player-action", requirePanelAuth, makeLimiter(30, 60 * 1000), async (req, res) => {
+  const player = sanitizeUsername(req.body?.player);
+  const action = String(req.body?.action || "").toLowerCase();
+  const value = sanitizeText(req.body?.value || "", 64);
+  if (!player) return res.status(400).json({ ok: false, error: "Invalid player username" });
+
+  let cmd = "";
+  if (action === "kick") cmd = `kick ${player} ${value || "Removed by PeakSMP Owner"}`;
+  else if (action === "ban") cmd = `ban ${player} ${value || "Banned by PeakSMP Owner"}`;
+  else if (action === "unban") cmd = `pardon ${player}`;
+  else if (action === "op") cmd = `op ${player}`;
+  else if (action === "deop") cmd = `deop ${player}`;
+  else if (action === "heal") cmd = `heal ${player}`;
+  else if (action === "rank") {
+    const r = RANK_MAP[String(value).toLowerCase()];
+    if (!r) return res.status(400).json({ ok: false, error: "Invalid rank" });
+    cmd = `lp user ${player} parent add ${r}`;
+  } else {
+    return res.status(400).json({ ok: false, error: "Unsupported action" });
+  }
+
+  try {
+    await sendConsoleCmd(cmd);
+    recordSecurityEvent("player_action", getClientIp(req), `${action} -> ${player}`);
+    res.json({ ok: true, command: cmd });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Protected Store Orders list for the dashboard
+app.get("/api/panel/orders", requirePanelAuth, (req, res) => {
+  const list = [...orders.values()].reverse().map((o) => ({
+    orderId: o.orderId,
+    username: o.username,
+    itemLabel: o.itemLabel,
+    targetPreview: o.targetPreview,
+    discord: o.discord,
+    payTime: o.payTime,
+    payerName: o.payerName,
+    notes: o.notes,
+    amount: o.amount,
+    utr: o.utr,
+    duration: o.duration,
+    status: o.status,
+    discordSent: o.discordSent,
+    discordError: o.discordError,
+    createdAt: o.createdAt,
+    shotCount: (o.screenshots || []).length,
+  }));
+  res.json({
+    ok: true,
+    testMode: TEST_MODE,
+    testRank: TEST_RANK,
+    maxOrders: MAX_ORDERS,
+    orders: list,
+  });
+});
+
+// Direct Approve / Reject from Dashboard (cookie-authenticated)
+app.post("/api/panel/orders/:id/:action", requirePanelAuth, async (req, res) => {
+  const order = orders.get(req.params.id);
+  const action = String(req.params.action || "").toLowerCase();
+  if (!order) return res.status(404).json({ ok: false, error: "Order not found" });
+  if (action !== "approve" && action !== "reject") return res.status(400).json({ ok: false, error: "Invalid action" });
+  if (order.status !== "pending") return res.status(409).json({ ok: false, error: `Already ${order.status}` });
+
+  if (action === "reject") {
+    order.status = "rejected";
+    recordSecurityEvent("order_reject", getClientIp(req), `${order.orderId} (${order.username})`);
+    return res.json({ ok: true, status: "rejected" });
+  }
+
+  try {
+    const result = await deliverRank(order);
+    order.status = "approved";
+    recordSecurityEvent("order_approve", getClientIp(req), `${order.orderId}: ${result.playerName} -> ${result.targetRank}`);
+    return res.json({ ok: true, status: "approved", ...result });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Security audit log endpoint
+app.get("/api/panel/security", requirePanelAuth, (_req, res) => {
+  res.json({
+    ok: true,
+    version: VERSION,
+    totpEnabled: Boolean(ADMIN_TOTP_SECRET),
+    activeLocks: [...loginLocks.entries()].filter(([, v]) => v.lockedUntil > Date.now()).length,
+    events: securityEvents,
+  });
+});
+
+// Screenshot route (works with session cookie OR legacy ?key=)
 app.get("/admin/shot/:id/:idx", (req, res) => {
   setSecurityHeaders(res);
-  if (!safeEq(req.query.key, ADMIN_KEY)) return res.status(403).send("Forbidden");
+  if (!isAuthed(req) && !safeEq(req.query.key, ADMIN_KEY)) return res.status(403).send("Forbidden");
   const order = orders.get(req.params.id);
   const idx = Number(req.params.idx);
   if (!order || !order.screenshots || !order.screenshots[idx]) return res.status(404).send("Not found");
@@ -327,53 +904,9 @@ app.get("/admin/shot/:id/:idx", (req, res) => {
   res.send(s.buffer);
 });
 
-app.get("/admin", (req, res) => {
-  setSecurityHeaders(res);
-  if (!safeEq(req.query.key, ADMIN_KEY)) {
-    return res.status(403).send(htmlPage("Forbidden", "#ef4444", "Access Denied", "Valid admin key required."));
-  }
-  const base = PUBLIC_BASE_URL || `https://${req.get("host")}`;
-  const list = [...orders.values()].reverse();
-  const cards = list.length
-    ? list
-        .map((o) => {
-          const approveUrl = `${base}/api/action?id=${encodeURIComponent(o.orderId)}&action=approve&sig=${signAction(o.orderId, "approve")}`;
-          const rejectUrl = `${base}/api/action?id=${encodeURIComponent(o.orderId)}&action=reject&sig=${signAction(o.orderId, "reject")}`;
-          const statusColor = o.status === "approved" ? "#22c55e" : o.status === "rejected" ? "#ef4444" : "#f59e0b";
-          const shotsHtml = (o.screenshots || [])
-            .map((_, i) => `<a href="/admin/shot/${encodeURIComponent(o.orderId)}/${i}?key=${encodeURIComponent(ADMIN_KEY)}" target="_blank" rel="noopener noreferrer"><img src="/admin/shot/${encodeURIComponent(o.orderId)}/${i}?key=${encodeURIComponent(ADMIN_KEY)}" style="max-height:110px;border-radius:8px;margin:4px;border:1px solid #334155"></a>`)
-            .join("");
-          return `<div style="background:#1e293b;border:1px solid ${statusColor};border-radius:14px;padding:16px;margin-bottom:14px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <b>${escHtml(o.orderId)}</b>
-              <span style="color:${statusColor};font-weight:700;text-transform:uppercase;font-size:12px">${escHtml(o.status)}</span>
-            </div>
-            <div style="font-size:14px;color:#e2e8f0;line-height:1.6">
-              <b>IGN:</b> ${escHtml(o.username)} &nbsp;|&nbsp; <b>Item:</b> ${escHtml(o.itemLabel)}<br>
-              <b>Target Rank:</b> ${escHtml(o.targetPreview)} &nbsp;|&nbsp; <b>Discord:</b> ${escHtml(o.discord)}<br>
-              <b>Time:</b> ${escHtml(o.payTime)} &nbsp;|&nbsp; <b>Payer:</b> ${escHtml(o.payerName)}<br>
-              <b>Discord Sent:</b> ${o.discordSent ? "✅" : "⚠️ Rate-limited"}<br>
-              <b>Notes:</b> ${escHtml(o.notes)}
-            </div>
-            ${shotsHtml ? `<div style="margin-top:8px">${shotsHtml}</div>` : ""}
-            ${o.status === "pending" ? `<div style="display:flex;gap:10px;margin-top:12px">
-              <a href="${approveUrl}" style="flex:1;background:#22c55e;color:#052e16;text-align:center;padding:10px;border-radius:10px;font-weight:700;text-decoration:none">✅ Approve & Deliver</a>
-              <a href="${rejectUrl}" style="flex:1;background:#ef4444;color:#fff;text-align:center;padding:10px;border-radius:10px;font-weight:700;text-decoration:none">❌ Reject</a>
-            </div>` : ""}
-          </div>`;
-        })
-        .join("")
-    : `<p style="color:#94a3b8;text-align:center;margin-top:40px">Abhi koi order nahi aaya hai.</p>`;
-
-  res.send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PeakSMP Orders</title></head>
-<body style="margin:0;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif;padding:16px;max-width:640px;margin-inline:auto">
-<h2 style="margin:6px 0 4px">🛒 PeakSMP Store Orders (v${VERSION})</h2>
-<div style="color:#94a3b8;font-size:13px;margin-bottom:16px">Test Mode: <b>${TEST_MODE ? `ON (${escHtml(TEST_RANK)})` : "OFF"}</b> • Total: ${list.length}/${MAX_ORDERS}</div>
-${cards}
-</body></html>`);
-});
-
+// ============================================================
+// Public peaksmp.store Webhook Endpoints (100% preserved)
+// ============================================================
 app.post("/api/order", makeLimiter(6, 15 * 60 * 1000), upload.any(), async (req, res) => {
   try {
     if (STORE_SECRET && !safeEq(req.get("X-Store-Secret"), STORE_SECRET)) {
@@ -398,7 +931,7 @@ app.post("/api/order", makeLimiter(6, 15 * 60 * 1000), upload.any(), async (req,
       discord: sanitizeText(body.discord || "Not provided", 64),
       payTime: sanitizeText(body.pay_time || body.payTime || "Not provided", 64),
       payerName: sanitizeText(body.payer_name || body.payerName || "Not provided", 64),
-      ip: sanitizeText(String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "Unknown").split(",")[0], 64),
+      ip: getClientIp(req),
       notes: sanitizeText(body.notes || "None", 350),
       amount: sanitizeText(body.amount || "", 32),
       utr: sanitizeText(body.utr || "", 64),
@@ -438,7 +971,7 @@ app.post("/api/order", makeLimiter(6, 15 * 60 * 1000), upload.any(), async (req,
       username: "PeakSMP Store",
       embeds: [{
         title: `🛒 New UPI Order — ${orderId}`,
-        color: 0xf59e0b,
+        color: 0x34d399,
         fields,
         footer: { text: `peaksmp.store • PeakSMP Lifesteal • v${VERSION}` },
         timestamp: order.createdAt,
@@ -450,7 +983,7 @@ app.post("/api/order", makeLimiter(6, 15 * 60 * 1000), upload.any(), async (req,
       order.discordSent = true;
     } catch (e) {
       order.discordError = e.message;
-      console.error("Discord send failed (order saved in /admin):", orderId, e.message);
+      console.error("Discord send failed (order saved in PeakPanel Web):", orderId, e.message);
     }
 
     res.json({
@@ -466,7 +999,6 @@ app.post("/api/order", makeLimiter(6, 15 * 60 * 1000), upload.any(), async (req,
   }
 });
 
-// Hardened staff-application endpoint (prevents open Discord relay abuse)
 app.post("/api/apply", makeLimiter(4, 30 * 60 * 1000), async (req, res) => {
   try {
     const body = req.body;
@@ -551,4 +1083,4 @@ app.get("/api/action", makeLimiter(30, 10 * 60 * 1000), async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log(`PeakWebhookApprove v${VERSION} running on :${PORT}`));
+app.listen(PORT, () => console.log(`PeakPanelWebOS v${VERSION} running on :${PORT}`));
