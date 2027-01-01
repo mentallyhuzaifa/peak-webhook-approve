@@ -21,7 +21,7 @@ import initSqlJs from "sql.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const VERSION = "7.0.0";
+const VERSION = "8.0.0";
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
@@ -647,13 +647,17 @@ app.get("/manifest.json", (_req, res) => {
     scope: "/",
     display: "standalone",
     orientation: "any",
-    background_color: "#060907",
-    theme_color: "#10b981",
+    background_color: "#040812",
+    theme_color: "#0ea5e9",
     icons: [
-      { src: "/icon.svg", sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
-      { src: "/icon.svg", sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+      { src: "/logo.png", sizes: "256x256", type: "image/png", purpose: "any maskable" }
     ]
   });
+});
+
+app.get("/logo.png", (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.sendFile(path.join(__dirname, "public", "logo.png"));
 });
 
 app.get("/icon.svg", (_req, res) => {
@@ -784,7 +788,9 @@ app.get("/api/panel/overview", requirePanelAuth, async (_req, res) => {
         name: "PeakSMP Lifesteal",
         id: PTERO_SERVER_ID,
         ip: "pksmp.lol:25579",
-        node: "Quantum · Ryzen 9 5900X",
+        node: "Quantum - AMD Ryzen 9 5900X",
+        sftpHost: "sgryzen1.arvyds.cloud:2022",
+        sftpUser: "huzaifaaxis.91a39e53",
         state,
         ramUsedGb,
         ramLimitGb: 16,
