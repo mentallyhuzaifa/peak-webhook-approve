@@ -1,7 +1,7 @@
 {
   "name": "peak-webhook-approve",
-  "version": "2.0.0",
-  "description": "Hardened zero-bot-token Discord Webhook 1-Click Approve service with screenshot forwarding for peaksmp.store",
+  "version": "3.0.0",
+  "description": "PeakPanel Web OS v3.0.0 + Hardened Store Auto-Delivery Backend for peaksmp.store",
   "main": "server.js",
   "type": "module",
   "scripts": {
@@ -10,7 +10,8 @@
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.2",
-    "multer": "^1.4.5-lts.1"
+    "multer": "^1.4.5-lts.1",
+    "sql.js": "^1.12.0"
   },
   "engines": {
     "node": ">=20"
