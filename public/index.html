@@ -555,9 +555,78 @@
       .subtab-btn { padding: 7px 11px; font-size: 11.5px; }
       .subtab-btn.active { background: rgba(52,211,153,0.18); }
     }
+    /* ============================================================
+       v6.0 ACTUAL CRYSTAL-CLEAR GLASS (NO FOG / NO MILKY HAZE)
+       ============================================================ */
+    :root {
+      --surface: rgba(8, 18, 13, 0.28);
+      --surface-2: rgba(10, 22, 16, 0.34);
+      --border: rgba(255, 255, 255, 0.13);
+      --border-strong: rgba(52, 211, 153, 0.36);
+    }
+    .ambient-orbs {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+    }
+    .orb {
+      position: absolute; border-radius: 50%; opacity: 0.42;
+      animation: orbFloat 18s ease-in-out infinite alternate;
+      filter: blur(72px);
+    }
+    .orb-1 { width: 420px; height: 420px; left: -80px; top: -60px; background: #10b981; }
+    .orb-2 { width: 380px; height: 380px; right: -90px; top: 18%; background: #34d399; animation-delay: -6s; opacity: 0.28; }
+    .orb-3 { width: 360px; height: 360px; left: 36%; bottom: -120px; background: #059669; animation-delay: -11s; opacity: 0.32; }
+    @keyframes orbFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(38px, -28px) scale(1.08); }
+    }
+    .shell { position: relative; z-index: 1; }
+    .card, .kpi, .mini-card, .order-card, .rank-card {
+      background: linear-gradient(155deg, rgba(255,255,255,0.065) 0%, rgba(8,18,13,0.24) 48%, rgba(4,10,7,0.34) 100%) !important;
+      backdrop-filter: blur(18px) saturate(165%) !important;
+      -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.13) !important;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(52, 211, 153, 0.08) !important;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease !important;
+    }
+    .card:hover, .kpi:hover, .mini-card:hover, .order-card:hover {
+      border-color: rgba(52, 211, 153, 0.34) !important;
+      transform: translateY(-2px);
+      box-shadow: 0 22px 52px rgba(0, 0, 0, 0.48), 0 0 22px rgba(16, 185, 129, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    }
+    .sidebar {
+      background: rgba(6, 13, 9, 0.38) !important;
+      backdrop-filter: blur(22px) saturate(160%) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+      border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+    }
+    .glass-server-card {
+      background:
+        radial-gradient(260px 180px at 88% 12%, rgba(110, 231, 183, 0.36), transparent 62%),
+        linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(6, 20, 14, 0.38) 56%, rgba(4, 10, 7, 0.48) 100%) !important;
+      backdrop-filter: blur(20px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+      border: 1px solid rgba(110, 231, 183, 0.42) !important;
+      box-shadow: 0 24px 55px rgba(0,0,0,0.48), 0 0 38px rgba(16,185,129,0.18), inset 0 1px 0 rgba(255,255,255,0.34) !important;
+    }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; color: #6ee7b7;
+      padding: 4px 10px; border-radius: 99px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .live-badge i {
+      width: 7px; height: 7px; border-radius: 50%; background: #34d399;
+      animation: pulse 1.2s infinite; display: inline-block;
+    }
+    .console-box {
+      background: rgba(3, 6, 4, 0.62) !important;
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    }
   </style>
 </head>
 <body>
+  <div class="ambient-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div></div>
 
   <!-- Owner Login Gate -->
   <div id="loginOverlay">
@@ -590,7 +659,7 @@
         <div class="brand-mark">P</div>
         <div>
           <div class="sb-title">PeakPanel OS</div>
-          <div class="sb-sub">v5.0 · Mobile + Pro</div>
+          <div class="sb-sub">v6.0 · Crystal Glass</div>
         </div>
       </div>
 
@@ -653,6 +722,7 @@
             <span class="status-dot"></span>
             <span id="statusText">CHECKING</span>
           </div>
+          <span class="live-badge" title="Auto-syncing live every 1 second"><i></i>LIVE 1s</span>
           <button class="btn btn-sm" id="refreshAllBtn">↻ Refresh</button>
           <button class="btn btn-sm btn-danger" id="topLogoutBtn" style="display:none;">Lock</button>
         </div>
@@ -938,7 +1008,7 @@
       <section class="view" id="view-console">
         <div class="card">
           <div class="card-title">
-            <h3>Live Server Console (logs/latest.log)</h3>
+            <h3>Live Server Console <span class="live-badge" id="sseBadge" style="margin-left:8px;"><i></i>STREAM</span></h3>
             <div style="display:flex; gap:8px;">
               <button class="btn btn-sm" id="refreshLogsBtn">↻ Tail Now</button>
             </div>
@@ -1657,13 +1727,18 @@
       loadPeakPanel(false);
       clearInterval(state.pollTimer);
       let tick = 0;
-      state.pollTimer = setInterval(() => {
+      let ovBusy = false;
+      startConsoleStream();
+      state.pollTimer = setInterval(async () => {
         tick++;
-        loadOverview();
-        if (state.tab === "console") loadLogs();
-        if (tick % 4 === 0 && (state.tab === "peakpanel" || state.tab === "players")) loadPeakPanel(false);
-        if (tick % 3 === 0 && state.tab === "orders") loadOrders();
-      }, 5000);
+        if (!ovBusy) {
+          ovBusy = true;
+          try { await loadOverview(); } finally { ovBusy = false; }
+        }
+        if (tick % 8 === 0 && state.tab === "players") loadLists();
+        if (tick % 12 === 0 && (state.tab === "peakpanel" || state.tab === "players")) loadPeakPanel(false);
+        if (tick % 5 === 0 && state.tab === "orders") loadOrders();
+      }, 1000);
     }
 
     // ============================================================
@@ -2022,13 +2097,19 @@
         const data = await api("/api/panel/server-backups");
         const list = data.backups || [];
         $("#srvBackupsGrid").innerHTML = list.length ? list.map((b) => `
-          <div class="mini-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>${esc(b.name)}</strong>
-              <span class="cat-tag ${b.isSuccessful ? '' : 'GIVE_CMD'}">${b.isSuccessful ? 'READY' : 'IN PROGRESS'}</span>
+          <div class="mini-card" style="border-color:${b.isLocked ? 'rgba(245,158,11,0.38)' : 'var(--border)'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="word-break:break-word;">${b.isLocked ? '🔒 ' : ''}${esc(b.name)}</strong>
+              <span class="cat-tag ${b.isSuccessful ? '' : 'GIVE_CMD'}">${b.isSuccessful ? 'READY' : 'RUNNING'}</span>
             </div>
-            <div class="mono" style="font-size:11px;color:var(--muted);margin-top:6px;">
+            <div class="mono" style="font-size:11px;color:var(--muted);margin:6px 0 9px;">
               ${fmtBytes(b.bytes)} · ${fmtIsoIst(b.createdAt)}
+            </div>
+            <div class="mini-act-row">
+              ${b.isSuccessful ? `<button class="btn btn-sm btn-primary" onclick="downloadSrvBackup('${esc(b.uuid)}')">Download</button>` : ""}
+              ${b.isSuccessful ? `<button class="btn btn-sm btn-amber" onclick="restoreSrvBackup('${esc(b.uuid)}','${esc(b.name).replace(/'/g,"")}')">Restore</button>` : ""}
+              <button class="btn btn-sm" onclick="lockSrvBackup('${esc(b.uuid)}')">${b.isLocked ? 'Unlock' : 'Lock'}</button>
+              ${!b.isLocked ? `<button class="btn btn-sm btn-danger" onclick="deleteSrvBackup('${esc(b.uuid)}','${esc(b.name).replace(/'/g,"")}')">Delete</button>` : ""}
             </div>
           </div>`).join("") : `<div style="color:var(--muted);">No Arvyds server backups yet.</div>`;
       } catch (err) {
@@ -2046,6 +2127,70 @@
         setTimeout(loadServerBackups, 1500);
       } catch (err) { toast(err.message, true); }
     });
+
+    // ============================================================
+    // Full Server Backup Controls (Download / Restore / Lock / Delete)
+    // ============================================================
+    window.downloadSrvBackup = async (uuid) => {
+      try {
+        toast("Generating secure download link...");
+        const data = await api(`/api/panel/server-backups/${encodeURIComponent(uuid)}/download`);
+        window.open(data.url, "_blank", "noopener");
+      } catch (err) { toast(err.message, true); }
+    };
+    window.restoreSrvBackup = async (uuid, name) => {
+      if (!confirm(`Restore backup "${name}"? Server will stop briefly during restore.`)) return;
+      const truncate = confirm("Clear existing files before restoring (clean restore)?\nOK = Clean Restore | Cancel = Overwrite only");
+      try {
+        await api(`/api/panel/server-backups/${encodeURIComponent(uuid)}/restore`, {
+          method: "POST", body: JSON.stringify({ truncate }),
+        });
+        toast(`Restore started: ${name}`);
+      } catch (err) { toast(err.message, true); }
+    };
+    window.lockSrvBackup = async (uuid) => {
+      try {
+        await api(`/api/panel/server-backups/${encodeURIComponent(uuid)}/lock`, { method: "POST" });
+        toast("Backup lock toggled");
+        loadServerBackups();
+      } catch (err) { toast(err.message, true); }
+    };
+    window.deleteSrvBackup = async (uuid, name) => {
+      if (!confirm(`PERMANENTLY DELETE backup "${name}"?`)) return;
+      try {
+        await api(`/api/panel/server-backups/${encodeURIComponent(uuid)}`, { method: "DELETE" });
+        toast(`Deleted backup: ${name}`);
+        loadServerBackups();
+      } catch (err) { toast(err.message, true); }
+    };
+
+    // ============================================================
+    // Real-Time Live Console Stream (SSE)
+    // ============================================================
+    let consoleEs = null;
+    function startConsoleStream() {
+      if (consoleEs) { try { consoleEs.close(); } catch {} }
+      try {
+        consoleEs = new EventSource("/api/panel/console/stream", { withCredentials: true });
+        consoleEs.onmessage = (ev) => {
+          try {
+            const payload = JSON.parse(ev.data);
+            if (payload.ok && Array.isArray(payload.lines)) {
+              renderLogLines($("#fullConsole"), payload.lines);
+              renderLogLines($("#overviewConsole"), payload.lines.slice(-60));
+            }
+          } catch {}
+        };
+        consoleEs.onerror = () => {
+          const b = $("#sseBadge");
+          if (b) b.innerHTML = '<i></i>RETRY';
+        };
+        consoleEs.onopen = () => {
+          const b = $("#sseBadge");
+          if (b) b.innerHTML = '<i></i>LIVE';
+        };
+      } catch {}
+    }
 
     checkAuth();
   </script>
