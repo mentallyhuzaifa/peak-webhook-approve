@@ -666,7 +666,7 @@
         <div class="brand-mark">P</div>
         <div>
           <div class="sb-title">PeakPanel OS</div>
-          <div class="sb-sub">v7.1 · Pro Layout</div>
+          <div class="sb-sub">v7.2 · Select &amp; Copy</div>
         </div>
       </div>
 
@@ -861,7 +861,10 @@
           <div class="card">
             <div class="card-title">
               <h3>Live Console Preview</h3>
-              <button class="btn btn-sm" data-goto="console">Full Console →</button>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-sm" onclick="copyBox('overviewConsole','Console preview')">Copy</button>
+                <button class="btn btn-sm" data-goto="console">Full →</button>
+              </div>
             </div>
             <div class="console-box mini" id="overviewConsole">Loading logs...</div>
           </div>
@@ -1042,7 +1045,9 @@
         <div class="card">
           <div class="card-title">
             <h3>Live Server Console <span class="live-badge" id="sseBadge" style="margin-left:8px;"><i></i>STREAM</span></h3>
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="selectBox('fullConsole')">Select All</button>
+              <button class="btn btn-sm" onclick="copyBox('fullConsole','Console logs')">Copy All</button>
               <button class="btn btn-sm" id="refreshLogsBtn">↻ Tail Now</button>
             </div>
           </div>
@@ -1166,7 +1171,9 @@
     <div class="modal-box" style="max-width:920px;">
       <div class="card-title">
         <h3 class="mono" id="editorTitle" style="font-size:13px;">/file</h3>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="selectBox('editorArea')">Select All</button>
+          <button class="btn btn-sm" onclick="copyBox('editorArea','File content')">Copy All</button>
           <button class="btn btn-sm btn-primary" id="editorSaveBtn">Save File</button>
           <button class="btn btn-sm" id="editorCloseBtn">Close</button>
         </div>
@@ -2414,6 +2421,53 @@
       catch (err) { toast(err.message, true); }
     };
     $("#refreshAppsBtn")?.addEventListener("click", loadApps);
+
+    // ============================================================
+    // 1-Click Select All & Copy All Helpers (Console + Files)
+    // ============================================================
+    window.selectBox = (id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+        el.focus();
+        el.select();
+        el.setSelectionRange(0, el.value.length);
+      } else {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      toast("All text selected");
+    };
+
+    window.copyBox = async (id, label = "Text") => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const text = (el.tagName === "TEXTAREA" || el.tagName === "INPUT") ? el.value : el.innerText;
+      if (!text) return toast("Nothing to copy", true);
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`${label} copied!`);
+      } catch {
+        // Fallback for restricted mobile browsers
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand("copy");
+          toast(`${label} copied!`);
+        } catch {
+          toast("Copy blocked — use Select All then copy", true);
+        }
+        ta.remove();
+      }
+    };
 
     checkAuth();
   </script>
