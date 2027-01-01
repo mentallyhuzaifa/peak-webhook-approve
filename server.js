@@ -21,7 +21,7 @@ import initSqlJs from "sql.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const VERSION = "6.0.0";
+const VERSION = "7.0.0";
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
@@ -73,6 +73,8 @@ const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/web
 // Bounded in-memory stores
 const MAX_ORDERS = 30;
 const orders = new Map();
+const MAX_APPS = 30;
+const applications = [];
 const securityEvents = []; // Last 40 login/security events
 const loginLocks = new Map(); // ip -> { count, lockedUntil }
 const metricsHistory = []; // Rolling telemetry snapshots (up to 48 points)
@@ -635,6 +637,53 @@ app.get("/health", (_req, res) => {
 
 // Serve the sleek owner dashboard at /, /admin, /panel
 const indexHtmlPath = path.join(__dirname, "public", "index.html");
+app.get("/manifest.json", (_req, res) => {
+  res.setHeader("Content-Type", "application/manifest+json");
+  res.json({
+    name: "PeakPanel Web OS",
+    short_name: "PeakPanel",
+    description: "PeakSMP Lifesteal Owner Command Center",
+    start_url: "/panel",
+    scope: "/",
+    display: "standalone",
+    orientation: "any",
+    background_color: "#060907",
+    theme_color: "#10b981",
+    icons: [
+      { src: "/icon.svg", sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+      { src: "/icon.svg", sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+    ]
+  });
+});
+
+app.get("/icon.svg", (_req, res) => {
+  res.setHeader("Content-Type", "image/svg+xml");
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="#060907"/><rect x="44" y="44" width="424" height="424" rx="92" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="250" fill="#04130c">P</text></svg>`);
+});
+
+app.get("/sw.js", (_req, res) => {
+  res.setHeader("Content-Type", "application/javascript");
+  res.setHeader("Cache-Control", "no-store");
+  res.send(`
+self.addEventListener("install", (e) => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET" || e.request.url.includes("/api/")) return;
+  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) { if ("focus" in c) return c.focus(); }
+      if (self.clients.openWindow) return self.clients.openWindow("/panel");
+    })
+  );
+});
+`);
+});
+
 for (const route of ["/", "/admin", "/panel"]) {
   app.get(route, (req, res) => {
     setSecurityHeaders(res);
@@ -752,6 +801,7 @@ app.get("/api/panel/overview", requirePanelAuth, async (_req, res) => {
       counts: ppData.counts,
       pendingOrders,
       totalOrders: orders.size,
+      newApps: applications.filter((a) => a.status === "new").length,
       history: metricsHistory,
       recentAudit: (ppData.audit || []).slice(0, 8),
       recentEvents: (ppData.serverEvents || []).slice(0, 6),
@@ -1351,11 +1401,32 @@ app.get("/api/panel/console/stream", requirePanelAuth, async (req, res) => {
   };
 
   await pushLines();
-  const timer = setInterval(pushLines, 1200);
+  const timer = setInterval(pushLines, 500);
   req.on("close", () => {
     closed = true;
     clearInterval(timer);
   });
+});
+
+// ============================================================
+// Staff Applications Inbox (peaksmp.store /api/apply)
+// ============================================================
+app.get("/api/panel/applications", requirePanelAuth, (_req, res) => {
+  res.json({ ok: true, applications });
+});
+
+app.post("/api/panel/applications/:id/review", requirePanelAuth, (req, res) => {
+  const item = applications.find((a) => a.id === req.params.id);
+  if (!item) return res.status(404).json({ ok: false, error: "Application not found" });
+  item.status = item.status === "reviewed" ? "new" : "reviewed";
+  res.json({ ok: true, status: item.status });
+});
+
+app.delete("/api/panel/applications/:id", requirePanelAuth, (req, res) => {
+  const idx = applications.findIndex((a) => a.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ ok: false, error: "Application not found" });
+  applications.splice(idx, 1);
+  res.json({ ok: true });
 });
 
 // Security audit log endpoint
@@ -1502,8 +1573,24 @@ app.post("/api/apply", makeLimiter(4, 30 * 60 * 1000), async (req, res) => {
       }],
     };
 
-    await sendDiscordPayload(safePayload, []);
-    res.json({ ok: true });
+    const appEntry = {
+      id: `APP-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
+      title: sanitizeText(rawEmbed?.title || "Staff Application", 120),
+      fields: safeFields,
+      status: "new",
+      discordSent: false,
+      createdAt: new Date().toISOString(),
+    };
+    applications.unshift(appEntry);
+    if (applications.length > MAX_APPS) applications.length = MAX_APPS;
+
+    try {
+      await sendDiscordPayload(safePayload, []);
+      appEntry.discordSent = true;
+    } catch (e) {
+      appEntry.discordError = e.message;
+    }
+    res.json({ ok: true, id: appEntry.id });
   } catch (err) {
     console.error("Apply forward error:", err.message);
     res.status(500).json({ ok: false, error: "apply_failed" });
