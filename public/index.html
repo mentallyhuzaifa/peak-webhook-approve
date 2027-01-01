@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>PeakPanel Web OS — PeakSMP Lifesteal</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="apple-touch-icon" href="/icon.svg" />
-  <meta name="theme-color" content="#10b981" />
+  <link rel="icon" type="image/svg+xml" href="/logo.png" />
+  <link rel="apple-touch-icon" href="/logo.png" />
+  <meta name="theme-color" content="#0ea5e9" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="PeakPanel" />
@@ -630,6 +630,165 @@
       backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.10) !important;
     }
+    /* ============================================================
+       v8.0 ELECTRIC BLUE CRYSTAL-CLEAR GLASS + ARVYDS GAUGES
+       + ZERO-OVERFLOW MOBILE SYMMETRICAL BUTTON GRIDS
+       ============================================================ */
+    :root {
+      --bg: #040812;
+      --bg-2: #070e1d;
+      --surface: rgba(8, 18, 38, 0.34);
+      --surface-2: rgba(10, 22, 46, 0.42);
+      --mint: #38bdf8;
+      --emerald: #0ea5e9;
+      --emerald-dark: #2563eb;
+      --border: rgba(125, 211, 252, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.40);
+      --muted: #93a8c7;
+      --dim: #5e7496;
+      --text: #f0f7ff;
+    }
+    html, body {
+      width: 100% !important; max-width: 100vw !important;
+      overflow-x: clip !important; margin: 0 !important; padding: 0 !important;
+      background:
+        radial-gradient(900px 520px at 14% -8%, rgba(14, 165, 233, 0.22), transparent 62%),
+        radial-gradient(760px 460px at 90% 10%, rgba(59, 130, 246, 0.18), transparent 62%),
+        radial-gradient(680px 440px at 50% 108%, rgba(99, 102, 241, 0.14), transparent 60%),
+        #040812 !important;
+    }
+    .orb-1 { background: #0ea5e9 !important; opacity: 0.42 !important; }
+    .orb-2 { background: #6366f1 !important; opacity: 0.34 !important; }
+    .orb-3 { background: #2563eb !important; opacity: 0.36 !important; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #38bdf8, #2563eb) !important;
+      color: #031126 !important;
+      box-shadow: 0 10px 26px rgba(14, 165, 233, 0.34) !important;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #7dd3fc, #3b82f6) !important;
+      box-shadow: 0 12px 32px rgba(56, 189, 248, 0.46) !important;
+    }
+    .nav-pill {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.24), rgba(37, 99, 235, 0.12)) !important;
+      border: 1px solid rgba(56, 189, 248, 0.38) !important;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.20), inset 0 1px 0 rgba(255,255,255,0.14) !important;
+    }
+    .nav-badge { background: rgba(56, 189, 248, 0.18) !important; color: #7dd3fc !important; }
+    .nav-badge.warn { background: rgba(245, 158, 11, 0.20) !important; color: #fcd34d !important; }
+    .live-badge {
+      background: rgba(14, 165, 233, 0.16) !important;
+      border-color: rgba(56, 189, 248, 0.40) !important;
+      color: #7dd3fc !important;
+    }
+    .live-badge i { background: #38bdf8 !important; }
+    .meter-bar i { background: linear-gradient(90deg, #2563eb, #38bdf8, #818cf8) !important; }
+    .glass-server-card {
+      background:
+        radial-gradient(280px 180px at 88% 12%, rgba(56, 189, 248, 0.38), transparent 62%),
+        linear-gradient(135deg, rgba(14, 165, 233, 0.24) 0%, rgba(12, 24, 52, 0.46) 56%, rgba(4, 10, 24, 0.56) 100%) !important;
+      border: 1px solid rgba(125, 211, 252, 0.42) !important;
+      box-shadow: 0 24px 55px rgba(0,0,0,0.52), 0 0 40px rgba(14,165,233,0.18), inset 0 1px 0 rgba(255,255,255,0.34) !important;
+    }
+    .gsc-chip { background: #38bdf8 !important; color: #04152e !important; }
+    .card:hover, .kpi:hover, .mini-card:hover, .order-card:hover {
+      border-color: rgba(56, 189, 248, 0.42) !important;
+      box-shadow: 0 22px 52px rgba(0, 0, 0, 0.52), 0 0 24px rgba(14, 165, 233, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    }
+    .sidebar {
+      background: rgba(5, 11, 24, 0.48) !important;
+      border-right: 1px solid rgba(125, 211, 252, 0.14) !important;
+    }
+    .login-card {
+      background: linear-gradient(160deg, rgba(12, 26, 56, 0.72), rgba(4, 10, 24, 0.84)) !important;
+      border: 1px solid rgba(56, 189, 248, 0.34) !important;
+      backdrop-filter: blur(22px) saturate(165%) !important;
+    }
+    .login-card::before {
+      background: radial-gradient(380px 160px at 50% 0%, rgba(56,189,248,0.28), transparent 70%) !important;
+    }
+    .lock-pill {
+      color: #7dd3fc !important;
+      background: rgba(56, 189, 248, 0.12) !important;
+      border-color: rgba(56, 189, 248, 0.32) !important;
+    }
+
+    /* Symmetrical Premium Button Grids */
+    .btn-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+    .btn-grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: 100%; }
+    .btn-grid-4 .btn, .btn-grid-5 .chip { width: 100%; justify-content: center; text-align: center; padding: 9px 6px !important; }
+
+    /* Arvyds-Style Circular Donut Gauges */
+    .donut-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      width: 100%;
+    }
+    .donut-card {
+      background: linear-gradient(155deg, rgba(255,255,255,0.06) 0%, rgba(8,18,38,0.36) 50%, rgba(4,10,24,0.48) 100%);
+      backdrop-filter: blur(18px) saturate(165%);
+      border: 1px solid rgba(125, 211, 252, 0.18);
+      border-radius: 18px;
+      padding: 16px 10px 14px;
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.18);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .donut-card:hover { transform: translateY(-2px); border-color: rgba(56,189,248,0.44); }
+    .donut-ring { position: relative; width: 92px; height: 92px; margin-bottom: 10px; }
+    .donut-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .donut-ring circle.track { fill: none; stroke: rgba(255,255,255,0.09); stroke-width: 8; }
+    .donut-ring circle.prog { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.55s cubic-bezier(0.22,1,0.36,1); }
+    .donut-center {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .donut-pct { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+    .donut-sub { font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .donut-label { font-size: 12.5px; font-weight: 700; color: var(--text); }
+    .donut-meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+
+    /* Server & SFTP Detail Rows */
+    .detail-list { display: flex; flex-direction: column; gap: 8px; }
+    .detail-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 10px; border-radius: 10px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+      font-size: 12.5px;
+    }
+    .detail-row span { color: var(--muted); }
+    .detail-row strong { font-family: var(--mono); font-size: 12px; color: var(--text); text-align: right; word-break: break-all; }
+
+    /* Mobile Bulletproof Layout (ZERO side blank screen, clean button grids) */
+    @media (max-width: 780px) {
+      .shell, .main, .view { width: 100% !important; max-width: 100vw !important; overflow-x: clip !important; }
+      .sidebar {
+        width: 100% !important; max-width: 100vw !important;
+        padding: 10px 10px 8px !important;
+        background: rgba(4, 10, 24, 0.90) !important;
+        border-bottom: 1px solid rgba(125,211,252,0.18) !important;
+      }
+      .nav-wrap { gap: 6px !important; padding: 2px 0 4px !important; }
+      .nav-item { padding: 0 12px !important; height: 36px !important; font-size: 12px !important; }
+      .nav-item.active {
+        background: linear-gradient(135deg, rgba(56,189,248,0.28), rgba(37,99,235,0.22)) !important;
+        border-color: rgba(56,189,248,0.50) !important;
+      }
+      .main { padding: 12px 10px 30px !important; }
+      .topbar-right { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; width: 100% !important; }
+      .topbar-right .status-pill, .topbar-right .btn, .topbar-right .live-badge {
+        width: 100% !important; justify-content: center !important; padding: 7px 6px !important; font-size: 11px !important;
+      }
+      .donut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+      .donut-card { padding: 13px 8px 11px !important; }
+      .donut-ring { width: 78px !important; height: 78px !important; }
+      .donut-pct { font-size: 15px !important; }
+      .btn-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      .btn-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+      .detail-row { flex-direction: column; align-items: flex-start; gap: 3px; }
+      .detail-row strong { text-align: left; }
+    }
   </style>
 </head>
 <body>
@@ -639,7 +798,7 @@
   <div id="loginOverlay">
     <form class="login-card" id="loginForm" autocomplete="off">
       <div class="login-brand">
-        <div class="brand-mark">P</div>
+        <img src="/logo.png" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
         <div>
           <h1>PeakPanel Web OS</h1>
           <p>PeakSMP Lifesteal · Owner Command Center</p>
@@ -663,55 +822,24 @@
   <div class="shell">
     <aside class="sidebar">
       <div class="sb-brand">
-        <div class="brand-mark">P</div>
+        <img src="/logo.png" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
         <div>
           <div class="sb-title">PeakPanel OS</div>
-          <div class="sb-sub">v7.2 · Select &amp; Copy</div>
+          <div class="sb-sub">v8.0 · Blue Glass OS</div>
         </div>
       </div>
 
       <nav class="nav-wrap" id="sideNav">
         <div class="nav-pill" id="navPill"></div>
-        <button class="nav-item active" data-tab="overview">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-          Dashboard
-        </button>
-        <button class="nav-item" data-tab="console">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-          Console
-        </button>
-        <button class="nav-item" data-tab="files">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          Files
-        </button>
-        <button class="nav-item" data-tab="players">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          Players &amp; OPs
-          <span class="nav-badge" id="badgeOnline">0</span>
-        </button>
-        <button class="nav-item" data-tab="peakpanel">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
-          PeakPanel
-          <span class="nav-badge" id="badgeAudit">0</span>
-        </button>
-        <button class="nav-item" data-tab="allocations">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-          Allocations
-        </button>
-        <button class="nav-item" data-tab="orders">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-          Store Orders
-          <span class="nav-badge warn" id="badgeOrders" style="display:none;">0</span>
-        </button>
-        <button class="nav-item" data-tab="apps">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          Staff Apps
-          <span class="nav-badge warn" id="badgeApps" style="display:none;">0</span>
-        </button>
-        <button class="nav-item" data-tab="security">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          Ranks &amp; Security
-        </button>
+        <button class="nav-item active" data-tab="overview"><span>📊</span> Dashboard</button>
+        <button class="nav-item" data-tab="console"><span>💻</span> Console</button>
+        <button class="nav-item" data-tab="files"><span>📁</span> Files</button>
+        <button class="nav-item" data-tab="players"><span>👥</span> Players &amp; OPs <span class="nav-badge" id="badgeOnline">0</span></button>
+        <button class="nav-item" data-tab="peakpanel"><span>🛡️</span> PeakPanel <span class="nav-badge" id="badgeAudit">0</span></button>
+        <button class="nav-item" data-tab="allocations"><span>🌐</span> Allocations</button>
+        <button class="nav-item" data-tab="orders"><span>🛒</span> Store Orders <span class="nav-badge warn" id="badgeOrders" style="display:none;">0</span></button>
+        <button class="nav-item" data-tab="apps"><span>📝</span> Staff Apps <span class="nav-badge warn" id="badgeApps" style="display:none;">0</span></button>
+        <button class="nav-item" data-tab="security"><span>👑</span> Ranks &amp; Security</button>
       </nav>
 
       <div class="sb-footer">
@@ -737,8 +865,8 @@
           <button class="btn btn-sm" id="alertsBtn" title="Enable live notifications">🔔 Alerts</button>
           <button class="btn btn-sm btn-primary" id="installAppBtn" style="display:none;">⬇ Install App</button>
           <span class="live-badge" title="Auto-syncing live every 1 second"><i></i>LIVE 1s</span>
-          <button class="btn btn-sm" id="refreshAllBtn">↻ Refresh</button>
-          <button class="btn btn-sm btn-danger" id="topLogoutBtn" style="display:none;">Lock</button>
+          <button class="btn btn-sm" id="refreshAllBtn">🔄 Refresh</button>
+          <button class="btn btn-sm btn-danger" id="topLogoutBtn" style="display:none;">🔒 Lock</button>
         </div>
       </header>
 
@@ -824,6 +952,7 @@
               <div class="spark-svg-wrap" id="sparkWrap"></div>
             </div>
 
+            <div class="donut-grid" id="overviewDonuts" style="margin-bottom:2px;"></div>
             <div class="kpi-grid">
               <div class="kpi">
                 <div class="kpi-label">Live Players</div>
@@ -1024,14 +1153,17 @@
       <!-- ================= CONSOLE ================= -->
       <section class="view" id="view-console">
         <div class="card" style="margin-bottom:12px; padding:13px 15px;">
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:11px;">
-            <button class="btn btn-primary btn-sm" data-power="start">▶ Start</button>
-            <button class="btn btn-sm" data-power="restart">↻ Restart</button>
-            <button class="btn btn-danger btn-sm" data-power="stop">■ Stop</button>
+          <div class="btn-grid-4" style="margin-bottom:8px;">
+            <button class="btn btn-primary btn-sm" data-power="start">🚀 Start</button>
+            <button class="btn btn-sm" data-power="restart">🔄 Restart</button>
+            <button class="btn btn-danger btn-sm" data-power="stop">🛑 Stop</button>
             <button class="btn btn-danger btn-sm" data-power="kill">⚡ Kill</button>
-            <button class="btn btn-sm" onclick="sendCmd('save-all')">Save All</button>
-            <button class="btn btn-sm" onclick="sendCmd('list')">List</button>
-            <button class="btn btn-sm" onclick="sendCmd('tps')">TPS</button>
+          </div>
+          <div class="btn-grid-4" style="margin-bottom:12px;">
+            <button class="btn btn-sm" onclick="sendCmd('save-all')">💾 Save</button>
+            <button class="btn btn-sm" onclick="sendCmd('list')">👥 List</button>
+            <button class="btn btn-sm" onclick="sendCmd('tps')">📈 TPS</button>
+            <button class="btn btn-sm" onclick="sendCmd('peakpanel reload')">🔧 Reload</button>
           </div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(92px,1fr)); gap:8px;">
             <div class="meter-box"><div class="meter-label">Status</div><div class="meter-val" id="csState">--</div></div>
@@ -1046,9 +1178,9 @@
           <div class="card-title">
             <h3>Live Server Console <span class="live-badge" id="sseBadge" style="margin-left:8px;"><i></i>STREAM</span></h3>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn btn-sm" onclick="selectBox('fullConsole')">Select All</button>
-              <button class="btn btn-sm" onclick="copyBox('fullConsole','Console logs')">Copy All</button>
-              <button class="btn btn-sm" id="refreshLogsBtn">↻ Tail Now</button>
+              <button class="btn btn-sm" onclick="selectBox('fullConsole')">✅ Select</button>
+              <button class="btn btn-sm" onclick="copyBox('fullConsole','Console logs')">📋 Copy</button>
+              <button class="btn btn-sm" id="refreshLogsBtn">⚡ Live</button>
             </div>
           </div>
           <div class="console-box" id="fullConsole">Loading logs...</div>
@@ -1056,13 +1188,25 @@
             <input class="input" id="cmdInput" placeholder="Enter console command without leading / (e.g. list, save-all)" autocomplete="off" />
             <button class="btn btn-primary" type="submit">Send</button>
           </form>
-          <div class="chip-row">
-            <button class="chip" data-cmd="list">list</button>
-            <button class="chip" data-cmd="tps">tps</button>
-            <button class="chip" data-cmd="save-all">save-all</button>
-            <button class="chip" data-cmd="whitelist list">whitelist list</button>
-            <button class="chip" data-cmd="peakpanel reload">peakpanel reload</button>
+          <div class="btn-grid-5" style="margin-top:10px;">
+            <button class="chip" data-cmd="list">👥 list</button>
+            <button class="chip" data-cmd="tps">📈 tps</button>
+            <button class="chip" data-cmd="save-all">💾 save</button>
+            <button class="chip" data-cmd="whitelist list">📜 wl</button>
+            <button class="chip" data-cmd="peakpanel reload">🔁 pp</button>
           </div>
+        </div>
+
+        <div class="donut-grid" id="consoleDonuts" style="margin-top:12px;"></div>
+
+        <div class="card" style="margin-top:12px;">
+          <div class="card-title"><h3>🖥️ Server Details</h3><span class="mono">91a39e53</span></div>
+          <div class="detail-list" id="srvDetailsList"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px;">
+          <div class="card-title"><h3>🔐 SFTP Details</h3><span>Direct File Access</span></div>
+          <div class="detail-list" id="sftpDetailsList"></div>
         </div>
       </section>
 
@@ -1072,10 +1216,10 @@
           <div class="card-title">
             <h3>Server File Manager</h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-sm" id="fmUpBtn">↑ Up</button>
-              <button class="btn btn-sm" id="fmRefreshBtn">↻ Refresh</button>
-              <button class="btn btn-sm" id="fmNewFolderBtn">+ New Folder</button>
-              <button class="btn btn-sm btn-primary" id="fmNewFileBtn">+ New File</button>
+              <button class="btn btn-sm" id="fmUpBtn">⬆️ Up</button>
+              <button class="btn btn-sm" id="fmRefreshBtn">🔄 Refresh</button>
+              <button class="btn btn-sm" id="fmNewFolderBtn">📁+ Folder</button>
+              <button class="btn btn-sm btn-primary" id="fmNewFileBtn">📄+ File</button>
             </div>
           </div>
           <div class="toolbar" style="margin-bottom:10px;">
@@ -1174,8 +1318,8 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button class="btn btn-sm" onclick="selectBox('editorArea')">Select All</button>
           <button class="btn btn-sm" onclick="copyBox('editorArea','File content')">Copy All</button>
-          <button class="btn btn-sm btn-primary" id="editorSaveBtn">Save File</button>
-          <button class="btn btn-sm" id="editorCloseBtn">Close</button>
+          <button class="btn btn-sm btn-primary" id="editorSaveBtn">💾 Save</button>
+          <button class="btn btn-sm" id="editorCloseBtn">✖ Close</button>
         </div>
       </div>
       <textarea id="editorArea" spellcheck="false" style="width:100%; height:62vh; background:#040705; color:#d8efe2; border:1px solid var(--border); border-radius:12px; padding:14px; font-family:var(--mono); font-size:12.5px; line-height:1.5; resize:vertical; outline:none;"></textarea>
@@ -1426,13 +1570,13 @@
       wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
         <defs>
           <linearGradient id="mintGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#34d399" stop-opacity="0.38"/>
-            <stop offset="100%" stop-color="#34d399" stop-opacity="0.01"/>
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.38"/>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01"/>
           </linearGradient>
         </defs>
         <path d="${areaPath}" fill="url(#mintGrad)" />
-        <path d="${linePath}" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="${lastPt[0].toFixed(1)}" cy="${lastPt[1].toFixed(1)}" r="4.5" fill="#ecfdf5" stroke="#10b981" stroke-width="2.5"/>
+        <path d="${linePath}" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${lastPt[0].toFixed(1)}" cy="${lastPt[1].toFixed(1)}" r="4.5" fill="#ecfdf5" stroke="#2563eb" stroke-width="2.5"/>
       </svg>`;
     }
 
@@ -1464,6 +1608,7 @@
         if ($("#csDisk")) $("#csDisk").textContent = `${s.diskUsedGb}G`;
         if ($("#csUp")) $("#csUp").textContent = fmtUptime(s.uptimeSec);
         if ($("#csPlayers")) $("#csPlayers").textContent = data.onlinePlayers.length;
+        renderDonutGauges(s);
         $("#bDisk").style.width = `${Math.min(100, (s.diskUsedGb / s.diskLimitGb) * 100)}%`;
 
         $("#kpiOnline").textContent = data.onlinePlayers.length;
@@ -2310,9 +2455,9 @@
       try {
         const reg = await navigator.serviceWorker?.getRegistration();
         if (reg && reg.showNotification) {
-          reg.showNotification(title, { body, icon: "/icon.svg", badge: "/icon.svg", vibrate: [180, 80, 180] });
+          reg.showNotification(title, { body, icon: "/logo.png", badge: "/logo.png", vibrate: [180, 80, 180] });
         } else {
-          new Notification(title, { body, icon: "/icon.svg" });
+          new Notification(title, { body, icon: "/logo.png" });
         }
       } catch {}
     }
@@ -2468,6 +2613,65 @@
         ta.remove();
       }
     };
+
+    // ============================================================
+    // Arvyds-Style Circular Donut Gauges + Server & SFTP Details
+    // ============================================================
+    function makeDonut(label, pct, centerText, centerSub, meta, color, glow) {
+      const r = 36, c = 2 * Math.PI * r;
+      const clamped = Math.max(2, Math.min(100, Number(pct) || 0));
+      const offset = c - (clamped / 100) * c;
+      return `<div class="donut-card">
+        <div class="donut-ring" style="filter:drop-shadow(0 0 10px ${glow});">
+          <svg viewBox="0 0 90 90">
+            <circle class="track" cx="45" cy="45" r="${r}"/>
+            <circle class="prog" cx="45" cy="45" r="${r}" stroke="${color}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"/>
+          </svg>
+          <div class="donut-center">
+            <div class="donut-pct">${esc(centerText)}</div>
+            <div class="donut-sub">${esc(centerSub)}</div>
+          </div>
+        </div>
+        <div class="donut-label">${esc(label)}</div>
+        <div class="donut-meta">${esc(meta)}</div>
+      </div>`;
+    }
+
+    function renderDonutGauges(s) {
+      if (!s) return;
+      const cpuPct = Math.min(100, (s.cpuPct / (s.cpuLimitPct || 500)) * 100);
+      const ramPct = Math.min(100, (s.ramUsedGb / (s.ramLimitGb || 16)) * 100);
+      const diskPct = Math.min(100, (s.diskUsedGb / (s.diskLimitGb || 80)) * 100);
+      const netMb = Number(((s.netRxMb || 0) + (s.netTxMb || 0)).toFixed(1));
+      const netPct = Math.min(100, Math.max(10, (netMb / 500) * 100));
+
+      const html = [
+        makeDonut("CPU load", cpuPct, `${Math.round(cpuPct)}%`, "used", `${s.cpuPct}% / ${s.cpuLimitPct || 500}%`, "#38bdf8", "rgba(56,189,248,0.35)"),
+        makeDonut("Memory", ramPct, `${Math.round(ramPct)}%`, "used", `${s.ramUsedGb} / ${s.ramLimitGb} GiB`, "#818cf8", "rgba(129,140,248,0.35)"),
+        makeDonut("Disk", diskPct, `${Math.round(diskPct)}%`, "used", `${s.diskUsedGb} / ${s.diskLimitGb} GiB`, "#f59e0b", "rgba(245,158,11,0.35)"),
+        makeDonut("Network", netPct, `${netMb}M`, "total", `↓${s.netRxMb}M · ↑${s.netTxMb}M`, "#2dd4bf", "rgba(45,212,191,0.35)"),
+      ].join("");
+
+      if ($("#overviewDonuts")) $("#overviewDonuts").innerHTML = html;
+      if ($("#consoleDonuts")) $("#consoleDonuts").innerHTML = html;
+
+      if ($("#srvDetailsList")) {
+        $("#srvDetailsList").innerHTML = `
+          <div class="detail-row"><span>Node</span><strong>${esc(s.node || "Quantum - AMD Ryzen 9 5900X")}</strong></div>
+          <div class="detail-row"><span>Server ID</span><strong>${esc(s.id || "91a39e53")}</strong></div>
+          <div class="detail-row"><span>Address</span><strong>${esc(s.ip || "pksmp.lol:25579")}</strong></div>
+          <div class="detail-row"><span>CPU Limit</span><strong>${s.cpuLimitPct || 500}%</strong></div>
+          <div class="detail-row"><span>Memory</span><strong>${s.ramLimitGb || 16} GiB</strong></div>
+          <div class="detail-row"><span>Disk</span><strong>${s.diskLimitGb || 80} GiB</strong></div>`;
+      }
+      if ($("#sftpDetailsList")) {
+        const host = s.sftpHost || "sgryzen1.arvyds.cloud:2022";
+        const user = s.sftpUser || "huzaifaaxis.91a39e53";
+        $("#sftpDetailsList").innerHTML = `
+          <div class="detail-row"><span>Host</span><strong style="cursor:pointer;" onclick="navigator.clipboard.writeText('${host}').then(()=>toast('SFTP Host copied!'))">${esc(host)} 📋</strong></div>
+          <div class="detail-row"><span>Username</span><strong style="cursor:pointer;" onclick="navigator.clipboard.writeText('${user}').then(()=>toast('SFTP Username copied!'))">${esc(user)} 📋</strong></div>`;
+      }
+    }
 
     checkAuth();
   </script>
