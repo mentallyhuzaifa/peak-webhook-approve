@@ -924,6 +924,118 @@
 
     body[data-density="large"] .donut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
     body[data-density="large"] .console-box { font-size: 12px !important; line-height: 1.55 !important; }
+    /* ============================================================
+       v8.4 ZERO TAP FLASH + PREMIUM SPRING ANIMATIONS
+       + TRUE FULLSCREEN CONSOLE + CLEAN 4-COL TOOLBAR + REAL ZOOM
+       ============================================================ */
+    * {
+      -webkit-tap-highlight-color: transparent !important;
+      -webkit-touch-callout: none;
+    }
+    button, .nav-item, .chip, .quick-btn, .con-tool-btn, .qm-btn {
+      user-select: none;
+      -webkit-user-select: none;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+                  background 0.18s ease,
+                  border-color 0.18s ease,
+                  box-shadow 0.18s ease !important;
+    }
+    button:active, .nav-item:active, .chip:active, .quick-btn:active, .con-tool-btn:active, .qm-btn:active {
+      transform: scale(0.93) !important;
+    }
+    /* Crisp white radial press ripple (replaces ugly blue browser highlight) */
+    .btn::after, .con-tool-btn::after, .quick-btn::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at center, rgba(255,255,255,0.22) 0%, transparent 68%);
+      opacity: 0; transform: scale(0.4);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .btn:active::after, .con-tool-btn:active::after, .quick-btn:active::after {
+      opacity: 1; transform: scale(1.6); transition: 0s;
+    }
+
+    /* Clean Console Title + 4-Column Symmetrical Toolbar */
+    .con-head { display: flex; flex-direction: column; gap: 9px; margin-bottom: 10px; }
+    .con-title-row { display: flex; align-items: center; gap: 8px; }
+    .con-title-row h3 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; color: #f8fafc; }
+    .con-green-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: #22c55e;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.85);
+      animation: pulse 1.8s infinite; flex-shrink: 0;
+    }
+    .con-green-dot.err { background: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.85); }
+    .con-toolbar {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%;
+    }
+    .con-tool-btn {
+      height: 32px; border-radius: 9px; font: inherit; font-size: 11.5px; font-weight: 700;
+      color: #dbeafe; background: rgba(15, 29, 58, 0.62);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      padding: 0 4px;
+    }
+    .con-tool-btn:hover { background: rgba(56, 189, 248, 0.20); border-color: rgba(125, 211, 252, 0.44); }
+    .fs-only-btn { display: none; margin-left: auto; }
+
+    /* Compact Inline Command Bar (ALWAYS side-by-side even on mobile!) */
+    .cmd-bar {
+      display: flex !important; flex-direction: row !important; gap: 7px !important;
+      margin-top: 9px !important; align-items: center !important; width: 100% !important;
+    }
+    .cmd-bar .input {
+      flex: 1 1 auto !important; min-width: 0 !important;
+      padding: 9px 11px !important; font-size: 12px !important;
+      border-radius: 10px !important; background: rgba(3, 8, 18, 0.78) !important;
+    }
+    .cmd-bar .btn {
+      flex: 0 0 auto !important; width: auto !important;
+      padding: 9px 15px !important; font-size: 12px !important; border-radius: 10px !important;
+    }
+
+    /* TRUE FULLSCREEN CONSOLE (hides rest of page so fixed works 100% reliably!) */
+    body.con-fs-active .sidebar,
+    body.con-fs-active .topbar,
+    body.con-fs-active .ambient-orbs,
+    body.con-fs-active #view-console > :not(#consoleMainCard) {
+      display: none !important;
+    }
+    body.con-fs-active .shell { display: block !important; min-height: 100dvh !important; }
+    body.con-fs-active .main { padding: 0 !important; margin: 0 !important; height: 100dvh !important; }
+    body.con-fs-active #view-console { height: 100dvh !important; display: block !important; }
+    body.con-fs-active #consoleMainCard {
+      position: fixed !important; inset: 0 !important; z-index: 999 !important;
+      margin: 0 !important; border-radius: 0 !important; border: none !important;
+      height: 100dvh !important; width: 100vw !important;
+      padding: 10px 10px max(10px, env(safe-area-inset-bottom)) !important;
+      display: flex !important; flex-direction: column !important;
+      background: #030712 !important; transform: none !important;
+      box-shadow: none !important;
+    }
+    body.con-fs-active #consoleMainCard .con-wrap {
+      flex: 1 1 auto !important; min-height: 0 !important; display: flex !important; flex-direction: column !important;
+    }
+    body.con-fs-active #consoleMainCard .console-box {
+      flex: 1 1 auto !important; max-height: none !important; min-height: 0 !important;
+      height: 100% !important; font-size: calc(10.5px * var(--sc, 1)) !important;
+    }
+    body.con-fs-active .fs-only-btn { display: inline-flex !important; }
+    body.con-fs-active #conFsBtn { display: none !important; }
+    body.con-fs-active .con-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    body.con-fs-active .btn-grid-5 { display: none !important; }
+
+    /* REAL Visible Scaling Driven by --sc (100% Full Width ALWAYS!) */
+    :root { --sc: 1; }
+    .console-box { font-size: calc(10.2px * var(--sc)) !important; line-height: 1.44 !important; }
+    .greeting h2 { font-size: calc(20px * var(--sc)) !important; }
+    .kpi-val { font-size: calc(21px * var(--sc)) !important; }
+    .donut-pct { font-size: calc(16px * var(--sc)) !important; }
+    .donut-ring { width: calc(82px * var(--sc)) !important; height: calc(82px * var(--sc)) !important; }
+    .donut-card { padding: calc(13px * var(--sc)) calc(8px * var(--sc)) calc(11px * var(--sc)) !important; }
+    .btn-sm { font-size: calc(11.5px * var(--sc)) !important; }
+    .nav-item { font-size: calc(12px * var(--sc)) !important; }
+    td, th { font-size: calc(11.5px * var(--sc)) !important; padding: calc(9px * var(--sc)) calc(9px * var(--sc)) !important; }
   </style>
 </head>
 <body>
@@ -961,7 +1073,7 @@
           <img src="/logo.png?v=81" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
           <div style="min-width:0;">
             <div class="sb-title">PKSMP Panel</div>
-            <div class="sb-sub">v8.3 · True Reflow</div>
+            <div class="sb-sub">v8.4 · Clean Pro</div>
           </div>
         </div>
         <div class="quick-menu-bar">
@@ -1073,9 +1185,9 @@
               <div class="quick-row" style="margin-top:0; grid-template-columns: repeat(5, 1fr);">
                 <button class="quick-btn" onclick="sendCmd('time set day')">Day</button>
                 <button class="quick-btn" onclick="sendCmd('time set night')">Night</button>
-                <button class="quick-btn" onclick="sendCmd('weather clear')">Sun</button>
-                <button class="quick-btn" onclick="sendCmd('weather rain')">Rain</button>
-                <button class="quick-btn" onclick="sendCmd('weather thunder')">Storm</button>
+                <button class="quick-btn" onclick="sendCmd('weather world clear')">Sun</button>
+                <button class="quick-btn" onclick="sendCmd('weather world rain')">Rain</button>
+                <button class="quick-btn" onclick="sendCmd('weather world thunder')">Storm</button>
               </div>
             </div>
           </div>
@@ -1318,24 +1430,27 @@
             <div class="meter-box"><div class="meter-label">Players</div><div class="meter-val" id="csPlayers">0</div></div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-title">
-            <h3>Live Server Console <span class="live-badge" id="sseBadge" style="margin-left:8px;"><i></i>STREAM</span></h3>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn btn-sm" onclick="selectBox('fullConsole')">✅ Select</button>
-              <button class="btn btn-sm" onclick="copyBox('fullConsole','Console logs')">📋 Copy</button>
-              <button class="btn btn-sm" id="conFsBtn">⛶ Full</button>
-              <button class="btn btn-sm" id="refreshLogsBtn">⚡ Live</button>
+        <div class="card" id="consoleMainCard">
+          <div class="con-head">
+            <div class="con-title-row">
+              <span class="con-green-dot" id="sseDot"></span>
+              <h3>Console</h3>
+              <button class="btn btn-sm btn-danger fs-only-btn" id="conFsExitBtn">✖ Exit</button>
+            </div>
+            <div class="con-toolbar">
+              <button class="con-tool-btn" onclick="selectBox('fullConsole')">Select</button>
+              <button class="con-tool-btn" onclick="copyBox('fullConsole','Console')">Copy</button>
+              <button class="con-tool-btn" id="conFsBtn">Full</button>
+              <button class="con-tool-btn" id="refreshLogsBtn">Sync</button>
             </div>
           </div>
           <div class="con-wrap" id="conWrap">
-            <div class="fs-exit-bar"><span class="live-badge"><i></i>FULLSCREEN CONSOLE</span><button class="btn btn-sm btn-danger" id="conFsExitBtn">✖ Exit</button></div>
             <div class="console-box" id="fullConsole">Loading logs...</div>
             <button class="jump-bottom-btn" id="jumpBottomBtn" title="Jump to latest logs">⬇ Latest</button>
           </div>
           <form class="cmd-bar" id="cmdForm">
-            <input class="input" id="cmdInput" placeholder="Enter console command without leading / (e.g. list, save-all)" autocomplete="off" />
-            <button class="btn btn-primary" type="submit">Send</button>
+            <input class="input" id="cmdInput" placeholder="Type command (no /)..." autocomplete="off" />
+            <button class="btn btn-primary" type="submit" style="min-width:78px;">Send</button>
           </form>
           <div class="btn-grid-5" style="margin-top:10px;">
             <button class="chip" data-cmd="list">👥 list</button>
@@ -2554,12 +2669,12 @@
           } catch {}
         };
         consoleEs.onerror = () => {
-          const b = $("#sseBadge");
-          if (b) b.innerHTML = '<i></i>RETRY';
+          const d = $("#sseDot");
+          if (d) d.classList.add("err");
         };
         consoleEs.onopen = () => {
-          const b = $("#sseBadge");
-          if (b) b.innerHTML = '<i></i>LIVE';
+          const d = $("#sseDot");
+          if (d) d.classList.remove("err");
         };
       } catch {}
     }
@@ -2896,6 +3011,7 @@
       // NEVER use CSS zoom (it leaves a blank strip on the right!)
       // Use true root scale + responsive reflow classes filling 100% width
       document.documentElement.style.zoom = "";
+      document.documentElement.style.setProperty("--sc", String(curZoom / 100));
       document.documentElement.style.fontSize = `${(curZoom / 100) * 16}px`;
       document.body.dataset.density = curZoom <= 82 ? "ultra" : curZoom <= 92 ? "compact" : curZoom >= 110 ? "large" : "normal";
       if ($("#zoomLabel")) $("#zoomLabel").textContent = `${curZoom}%`;
@@ -2919,8 +3035,8 @@
       if (fc) fc.scrollTo({ top: fc.scrollHeight, behavior: "smooth" });
     });
 
-    $("#conFsBtn")?.addEventListener("click", () => $("#conWrap")?.classList.add("is-fs"));
-    $("#conFsExitBtn")?.addEventListener("click", () => $("#conWrap")?.classList.remove("is-fs"));
+    $("#conFsBtn")?.addEventListener("click", () => { document.body.classList.add("con-fs-active"); setTimeout(() => { if (fc) fc.scrollTop = fc.scrollHeight; }, 60); });
+    $("#conFsExitBtn")?.addEventListener("click", () => document.body.classList.remove("con-fs-active"));
 
     checkAuth();
   </script>
