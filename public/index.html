@@ -481,6 +481,80 @@
       .main { padding: 16px; }
       .quick-row { grid-template-columns: repeat(2, 1fr); }
     }
+    html, body { width: 100%; max-width: 100vw; overflow-x: hidden; -webkit-text-size-adjust: 100%; }
+    .main, .view, .card, .hero-col, .overview-top, .overview-bottom, .table-wrap { min-width: 0; max-width: 100%; }
+    .table-wrap { width: 100%; -webkit-overflow-scrolling: touch; }
+    .plist-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .plist-btn {
+      padding: 7px 12px; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: var(--muted); cursor: pointer;
+    }
+    .plist-btn.active { background: rgba(52,211,153,0.18); border-color: rgba(52,211,153,0.4); color: var(--mint); }
+    .mini-act-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 9px; }
+    .mini-act-row .btn-sm { padding: 5px 8px; font-size: 11px; }
+    @media (max-width: 780px) {
+      body { font-size: 13px; }
+      .shell { display: block; width: 100%; max-width: 100vw; overflow-x: hidden; }
+      .sidebar {
+        position: sticky; top: 0; height: auto; padding: 10px 12px;
+        border-right: none; border-bottom: 1px solid var(--border);
+        background: rgba(6, 9, 7, 0.96);
+      }
+      .sb-brand { padding: 0 2px 8px; margin-bottom: 8px; gap: 9px; }
+      .sb-brand .brand-mark { width: 28px; height: 28px; border-radius: 8px; font-size: 13px; }
+      .sb-title { font-size: 13.5px; }
+      .sb-sub { font-size: 10px; }
+      .nav-wrap {
+        flex-direction: row; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+        -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      }
+      .nav-wrap::-webkit-scrollbar { display: none; }
+      .nav-pill { display: none !important; }
+      .nav-item {
+        width: auto; height: 34px; padding: 0 11px; font-size: 12px; gap: 6px;
+        border-radius: 99px; background: rgba(255,255,255,0.035); border: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+      .nav-item svg { width: 14px; height: 14px; }
+      .nav-item.active { background: rgba(52,211,153,0.18); border-color: rgba(52,211,153,0.38); color: #ecfdf5; }
+      .nav-badge { font-size: 9.5px; padding: 1px 6px; }
+      .sb-footer { display: none; }
+      .main { padding: 12px 11px 28px; width: 100%; }
+      .topbar { margin-bottom: 12px; gap: 8px; }
+      .greeting h2 { font-size: 18px; }
+      .greeting p { font-size: 11px; }
+      .topbar-right { width: 100%; justify-content: space-between; gap: 6px; }
+      #topLogoutBtn { display: inline-flex !important; }
+      .status-pill { padding: 5px 10px; font-size: 11px; }
+      .btn-sm { padding: 6px 10px; font-size: 11.5px; min-height: 34px; }
+      .overview-top, .overview-bottom { grid-template-columns: 1fr !important; gap: 12px; }
+      .card { padding: 13px 12px; border-radius: 14px; }
+      .glass-server-card { padding: 15px; min-height: auto; border-radius: 16px; }
+      .gsc-name { font-size: 17px; }
+      .gsc-ip-row { font-size: 11.5px; flex-wrap: wrap; }
+      .gsc-meters { gap: 7px; margin-top: 14px; }
+      .meter-box { padding: 7px 8px; }
+      .meter-val { font-size: 12.5px; }
+      .quick-row { grid-template-columns: repeat(2, 1fr); gap: 7px; }
+      .quick-btn { padding: 9px 6px; font-size: 11.5px; min-height: 36px; }
+      .spark-big { font-size: 24px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+      .kpi { padding: 11px 12px; border-radius: 13px; }
+      .kpi-val { font-size: 20px; }
+      .kpi-label { font-size: 10.5px; }
+      .ops-grid, .homes-grid, .ranks-grid, .orders-grid { grid-template-columns: 1fr !important; gap: 10px; }
+      .toolbar { gap: 7px; }
+      .toolbar .input, .toolbar select { max-width: 100% !important; width: 100%; }
+      .cmd-bar { flex-direction: column; }
+      .cmd-bar .btn { width: 100%; }
+      th, td { padding: 8px 9px; font-size: 11.5px; }
+      .modal-box { padding: 14px; border-radius: 16px; }
+      #editorArea { height: 55vh !important; font-size: 11.5px !important; }
+      .subtab-bar { width: 100%; overflow-x: auto; }
+      .subtab-pill { display: none !important; }
+      .subtab-btn { padding: 7px 11px; font-size: 11.5px; }
+      .subtab-btn.active { background: rgba(52,211,153,0.18); }
+    }
   </style>
 </head>
 <body>
@@ -516,7 +590,7 @@
         <div class="brand-mark">P</div>
         <div>
           <div class="sb-title">PeakPanel OS</div>
-          <div class="sb-sub">v4.0 · Live OS</div>
+          <div class="sb-sub">v5.0 · Mobile + Pro</div>
         </div>
       </div>
 
@@ -634,6 +708,20 @@
               <button class="quick-btn" onclick="sendCmd('tps')">TPS</button>
               <button class="quick-btn" id="syncDbBtn">Sync DB</button>
             </div>
+            <div class="card" style="margin-top:12px; padding:12px 13px;">
+              <div style="font-size:11.5px; font-weight:700; color:var(--mint); margin-bottom:7px;">Broadcast &amp; World Controls</div>
+              <div style="display:flex; gap:7px; margin-bottom:8px;">
+                <input class="input" id="broadcastInput" placeholder="Announce to all players..." style="padding:8px 10px; font-size:12px;" />
+                <button class="btn btn-primary btn-sm" id="broadcastBtn">Send</button>
+              </div>
+              <div class="quick-row" style="margin-top:0; grid-template-columns: repeat(5, 1fr);">
+                <button class="quick-btn" onclick="sendCmd('time set day')">Day</button>
+                <button class="quick-btn" onclick="sendCmd('time set night')">Night</button>
+                <button class="quick-btn" onclick="sendCmd('weather clear')">Sun</button>
+                <button class="quick-btn" onclick="sendCmd('weather rain')">Rain</button>
+                <button class="quick-btn" onclick="sendCmd('weather thunder')">Storm</button>
+              </div>
+            </div>
           </div>
 
           <div class="hero-col">
@@ -696,22 +784,42 @@
         </div>
       </section>
 
-      <!-- ================= PLAYERS & OPS ================= -->
+      <!-- ================= PLAYERS & OPS (A-Z) ================= -->
       <section class="view" id="view-players">
-        <div class="card" style="margin-bottom:16px;">
-          <div class="card-title">
-            <h3>Online Right Now</h3>
-            <span id="onlineSummary">0 detected</span>
+        <div class="card" style="margin-bottom:14px;">
+          <div class="plist-tabs" id="plistTabs">
+            <button class="plist-btn active" data-pl="online">● Online (<span id="cntOnline">0</span>)</button>
+            <button class="plist-btn" data-pl="offline">Offline (<span id="cntOffline">0</span>)</button>
+            <button class="plist-btn" data-pl="ops">OPs (<span id="cntOps">0</span>)</button>
+            <button class="plist-btn" data-pl="banned">Banned (<span id="cntBanned">0</span>)</button>
+            <button class="plist-btn" data-pl="whitelist">Whitelist (<span id="cntWhite">0</span>)</button>
+            <button class="plist-btn" data-pl="bannedips">Banned IPs (<span id="cntBip">0</span>)</button>
+            <button class="btn btn-sm" id="refreshListsBtn" style="margin-left:auto;">↻ Refresh Lists</button>
           </div>
-          <div id="onlineChips" class="chip-row" style="margin-top:0;"></div>
-        </div>
 
-        <div class="card" style="margin-bottom:16px;">
-          <div class="card-title">
-            <h3>Server Operators (ops.json)</h3>
-            <span id="opsCountLabel">0 OPs</span>
+          <div id="pl-online"><div class="ops-grid" id="onlineGrid"></div></div>
+          <div id="pl-offline" style="display:none;">
+            <div class="toolbar"><input class="input" id="offlineSearch" placeholder="Search offline player..." /></div>
+            <div class="ops-grid" id="offlineGrid"></div>
           </div>
-          <div class="ops-grid" id="opsGrid"></div>
+          <div id="pl-ops" style="display:none;"><div class="ops-grid" id="opsGrid"></div></div>
+          <div id="pl-banned" style="display:none;"><div class="ops-grid" id="bannedGrid"></div></div>
+          <div id="pl-whitelist" style="display:none;">
+            <div class="toolbar">
+              <input class="input" id="wlAddInput" placeholder="IGN to whitelist..." />
+              <button class="btn btn-primary btn-sm" id="wlAddBtn">+ Add</button>
+              <button class="btn btn-sm" onclick="sendCmd('whitelist on')">Whitelist ON</button>
+              <button class="btn btn-sm btn-danger" onclick="sendCmd('whitelist off')">Whitelist OFF</button>
+            </div>
+            <div class="ops-grid" id="whitelistGrid"></div>
+          </div>
+          <div id="pl-bannedips" style="display:none;">
+            <div class="toolbar">
+              <input class="input" id="banIpInput" placeholder="IP to ban (e.g. 1.2.3.4)" />
+              <button class="btn btn-danger btn-sm" id="banIpBtn">Ban IP</button>
+            </div>
+            <div class="ops-grid" id="bannedIpsGrid"></div>
+          </div>
         </div>
 
         <div class="card">
@@ -721,24 +829,28 @@
           </div>
           <div class="toolbar">
             <input class="input" id="actPlayer" placeholder="Minecraft IGN (e.g. .Steve or Player)" />
-            <select class="input" id="actType" style="max-width:155px;">
+            <select class="input" id="actType" style="max-width:165px;">
               <option value="kick">Kick</option>
               <option value="ban">Ban</option>
               <option value="unban">Unban (Pardon)</option>
               <option value="op">Give OP</option>
               <option value="deop">Remove OP</option>
               <option value="heal">Heal</option>
+              <option value="tp-spawn">TP to Spawn</option>
+              <option value="gm">Gamemode</option>
+              <option value="whitelist-add">Whitelist +</option>
+              <option value="whitelist-remove">Whitelist -</option>
               <option value="rank">Grant Rank</option>
             </select>
-            <input class="input" id="actVal" placeholder="Reason or rank name (aurora..frostborn)" />
+            <input class="input" id="actVal" placeholder="Reason / rank / gamemode" />
             <button class="btn btn-primary" id="runPlayerActBtn">Execute</button>
           </div>
         </div>
 
-        <div class="card" style="margin-top:16px;">
+        <div class="card" style="margin-top:14px;">
           <div class="card-title">
             <h3>PeakPanel Player Database</h3>
-            <input class="input" id="playerSearch" placeholder="Search IGN..." style="max-width:220px; padding:7px 11px; font-size:12.5px;" />
+            <input class="input" id="playerSearch" placeholder="Search IGN..." style="max-width:210px; padding:7px 11px; font-size:12px;" />
           </div>
           <div class="table-wrap">
             <table>
@@ -759,6 +871,7 @@
           <button class="subtab-btn" data-pp="backups">Backups</button>
           <button class="subtab-btn" data-pp="homes">Homes &amp; Bases</button>
           <button class="subtab-btn" data-pp="events">Server Events</button>
+          <button class="subtab-btn" data-pp="sbackups">Full Backups</button>
         </div>
 
         <div class="card" id="pp-audit-panel">
@@ -810,6 +923,14 @@
               <tbody id="eventsTbody"></tbody>
             </table>
           </div>
+        </div>
+
+        <div class="card" id="pp-sbackups-panel" style="display:none;">
+          <div class="card-title">
+            <h3>Full Server Backups (Arvyds Cloud)</h3>
+            <button class="btn btn-sm btn-primary" id="createSrvBackupBtn">+ Create Backup</button>
+          </div>
+          <div class="ops-grid" id="srvBackupsGrid"></div>
         </div>
       </section>
 
@@ -949,6 +1070,7 @@
       pollTimer: null,
       fmDir: "/",
       editingFile: "",
+      lists: { online:[], ops:[], bannedPlayers:[], bannedIps:[], whitelist:[], usercache:[] },
     };
 
     const RANKS = [
@@ -1033,6 +1155,7 @@
         setTimeout(moveSubPill, 20);
         if (!state.pp) loadPeakPanel(false);
       } else if (tab === "players") {
+        loadLists();
         if (!state.pp) loadPeakPanel(false);
       } else if (tab === "console") {
         loadLogs();
@@ -1053,7 +1176,7 @@
     $$(".subtab-btn").forEach((b) => b.addEventListener("click", () => {
       state.ppTab = b.dataset.pp;
       $$(".subtab-btn").forEach((x) => x.classList.toggle("active", x === b));
-      ["audit","backups","homes","events"].forEach((k) => {
+      ["audit","backups","homes","events","sbackups"].forEach((k) => {
         const el = $(`#pp-${k}-panel`);
         if (el) el.style.display = k === state.ppTab ? "block" : "none";
       });
@@ -1244,7 +1367,7 @@
         </div>`).join("");
     }
 
-    function renderOnlineAndOps(online, ops) {
+    function _unusedOldRenderOnlineAndOps(online, ops) {
       $("#onlineSummary").textContent = `${online.length} detected from latest.log`;
       $("#onlineChips").innerHTML = online.length
         ? online.map((p) => `<button class="chip" onclick="$('#actPlayer').value='${esc(p)}'">● ${esc(p)}</button>`).join("")
@@ -1744,6 +1867,184 @@
       } catch (err) {
         toast(err.message, true);
       }
+    });
+
+    // ============================================================
+    // A-to-Z Players, Offline, OPs, Banned, Whitelist, Banned IPs
+    // ============================================================
+    $$("#plistTabs .plist-btn").forEach((b) => b.addEventListener("click", () => {
+      const target = b.dataset.pl;
+      $$("#plistTabs .plist-btn").forEach((x) => x.classList.toggle("active", x === b));
+      ["online","offline","ops","banned","whitelist","bannedips"].forEach((k) => {
+        const el = $(`#pl-${k}`);
+        if (el) el.style.display = k === target ? "block" : "none";
+      });
+    }));
+
+    async function loadLists() {
+      try {
+        const data = await api("/api/panel/lists");
+        state.lists = data;
+        renderAllPlayerLists();
+      } catch (err) {
+        toast("Lists load error: " + err.message, true);
+      }
+    }
+
+    function renderAllPlayerLists() {
+      const L = state.lists || {};
+      const online = L.online || [];
+      const onlineSet = new Set(online.map((x) => String(x).toLowerCase()));
+      const ops = L.ops || [];
+      const banned = L.bannedPlayers || [];
+      const whitelist = L.whitelist || [];
+      const bips = L.bannedIps || [];
+
+      // Combine pp_players + usercache for offline list
+      const allNames = new Set();
+      (state.pp?.players || []).forEach((p) => p.name && allNames.add(p.name));
+      (L.usercache || []).forEach((u) => u.name && allNames.add(u.name));
+      const q = ($("#offlineSearch")?.value || "").toLowerCase();
+      const offline = [...allNames].filter((n) => !onlineSet.has(n.toLowerCase()) && (!q || n.toLowerCase().includes(q))).sort((a,b) => a.localeCompare(b));
+
+      $("#cntOnline").textContent = online.length;
+      $("#cntOffline").textContent = [...allNames].filter((n) => !onlineSet.has(n.toLowerCase())).length;
+      $("#cntOps").textContent = ops.length;
+      $("#cntBanned").textContent = banned.length;
+      $("#cntWhite").textContent = whitelist.length;
+      $("#cntBip").textContent = bips.length;
+
+      $("#onlineGrid").innerHTML = online.length ? online.map((p) => `
+        <div class="mini-card" style="border-color:rgba(52,211,153,0.35);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>● ${esc(p)}</strong><span class="cat-tag">ONLINE</span>
+          </div>
+          <div class="mini-act-row">
+            <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(p)}','heal')">Heal</button>
+            <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(p)}','tp-spawn')">Spawn</button>
+            <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(p)}','op')">OP</button>
+            <button class="btn btn-sm btn-amber" onclick="quickPlayerCmd('${esc(p)}','kick')">Kick</button>
+            <button class="btn btn-sm btn-danger" onclick="quickPlayerCmd('${esc(p)}','ban')">Ban</button>
+          </div>
+        </div>`).join("") : `<div style="color:var(--muted);">Abhi koi online player detect nahi hua.</div>`;
+
+      $("#offlineGrid").innerHTML = offline.length ? offline.slice(0, 80).map((p) => `
+        <div class="mini-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${esc(p)}</strong><span class="cat-tag" style="background:rgba(255,255,255,0.06);color:var(--muted);">OFFLINE</span>
+          </div>
+          <div class="mini-act-row">
+            <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(p)}','op')">OP</button>
+            <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(p)}','whitelist-add')">Whitelist +</button>
+            <button class="btn btn-sm btn-danger" onclick="quickPlayerCmd('${esc(p)}','ban')">Ban</button>
+          </div>
+        </div>`).join("") : `<div style="color:var(--muted);">No offline players matched.</div>`;
+
+      $("#opsGrid").innerHTML = ops.length ? ops.map((o) => `
+        <div class="mini-card" style="border-color:rgba(245,158,11,0.32);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${esc(o.name)}</strong><span class="cat-tag OP_SECURITY">LVL ${esc(o.level || 4)}</span>
+          </div>
+          <div class="mono" style="color:var(--dim);font-size:10.5px;margin:6px 0 9px;word-break:break-all;">${esc(o.uuid || "")}</div>
+          <button class="btn btn-sm btn-danger" style="width:100%;" onclick="quickPlayerCmd('${esc(o.name)}','deop')">Remove OP</button>
+        </div>`).join("") : `<div style="color:var(--muted);">No operators found.</div>`;
+
+      $("#bannedGrid").innerHTML = banned.length ? banned.map((b) => `
+        <div class="mini-card" style="border-color:rgba(248,113,113,0.32);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${esc(b.name)}</strong><span class="cat-tag BAN">BANNED</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin:6px 0;">
+            Reason: ${esc(b.reason || "—")}<br>By: ${esc(b.source || "Server")}
+          </div>
+          <button class="btn btn-sm btn-primary" style="width:100%;" onclick="quickPlayerCmd('${esc(b.name)}','unban')">Unban (Pardon)</button>
+        </div>`).join("") : `<div style="color:var(--muted);">No banned players 🎉</div>`;
+
+      $("#whitelistGrid").innerHTML = whitelist.length ? whitelist.map((w) => `
+        <div class="mini-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${esc(w.name)}</strong>
+            <button class="btn btn-sm btn-danger" onclick="quickPlayerCmd('${esc(w.name)}','whitelist-remove')">Remove</button>
+          </div>
+        </div>`).join("") : `<div style="color:var(--muted);">Whitelist is empty.</div>`;
+
+      $("#bannedIpsGrid").innerHTML = bips.length ? bips.map((b) => `
+        <div class="mini-card" style="border-color:rgba(248,113,113,0.32);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong class="mono">${esc(b.ip)}</strong><span class="cat-tag BAN">IP BAN</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin:6px 0;">Reason: ${esc(b.reason || "—")}</div>
+          <button class="btn btn-sm btn-primary" style="width:100%;" onclick="ipAction('${esc(b.ip)}','unban')">Unban IP</button>
+        </div>`).join("") : `<div style="color:var(--muted);">No banned IPs.</div>`;
+    }
+
+    window.ipAction = async (ip, action) => {
+      try {
+        await api("/api/panel/ip-action", { method: "POST", body: JSON.stringify({ ip, action }) });
+        toast(`IP ${action}: ${ip}`);
+        setTimeout(loadLists, 1200);
+      } catch (err) { toast(err.message, true); }
+    };
+
+    // Replace old renderOnlineAndOps to use safe DOM checks
+    function renderOnlineAndOps(online, ops) {
+      if (state.lists && !state.lists.online?.length && online?.length) state.lists.online = online;
+      if (state.lists && !state.lists.ops?.length && ops?.length) state.lists.ops = ops;
+      if ($("#onlineGrid")) renderAllPlayerLists();
+    }
+
+    $("#refreshListsBtn").addEventListener("click", () => { loadLists(); toast("Lists refreshed"); });
+    $("#offlineSearch").addEventListener("input", renderAllPlayerLists);
+    $("#wlAddBtn").addEventListener("click", () => {
+      const n = $("#wlAddInput").value.trim();
+      if (!n) return;
+      quickPlayerCmd(n, "whitelist-add");
+      $("#wlAddInput").value = "";
+      setTimeout(loadLists, 1200);
+    });
+    $("#banIpBtn").addEventListener("click", () => {
+      const ip = $("#banIpInput").value.trim();
+      if (!ip) return;
+      ipAction(ip, "ban");
+      $("#banIpInput").value = "";
+    });
+    $("#broadcastBtn").addEventListener("click", () => {
+      const msg = $("#broadcastInput").value.trim();
+      if (!msg) return;
+      sendCmd(`say ${msg}`);
+      $("#broadcastInput").value = "";
+    });
+
+    // Server Backups (Pterodactyl)
+    async function loadServerBackups() {
+      $("#srvBackupsGrid").innerHTML = `<div style="color:var(--muted);">Loading server backups...</div>`;
+      try {
+        const data = await api("/api/panel/server-backups");
+        const list = data.backups || [];
+        $("#srvBackupsGrid").innerHTML = list.length ? list.map((b) => `
+          <div class="mini-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${esc(b.name)}</strong>
+              <span class="cat-tag ${b.isSuccessful ? '' : 'GIVE_CMD'}">${b.isSuccessful ? 'READY' : 'IN PROGRESS'}</span>
+            </div>
+            <div class="mono" style="font-size:11px;color:var(--muted);margin-top:6px;">
+              ${fmtBytes(b.bytes)} · ${fmtIsoIst(b.createdAt)}
+            </div>
+          </div>`).join("") : `<div style="color:var(--muted);">No Arvyds server backups yet.</div>`;
+      } catch (err) {
+        $("#srvBackupsGrid").innerHTML = `<div style="color:#fca5a5;">${esc(err.message)}</div>`;
+      }
+    }
+    $$(".subtab-btn").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.pp === "sbackups") loadServerBackups();
+    }));
+    $("#createSrvBackupBtn").addEventListener("click", async () => {
+      if (!confirm("Create a new full server backup right now?")) return;
+      try {
+        await api("/api/panel/server-backups", { method: "POST", body: JSON.stringify({}) });
+        toast("Server backup started!");
+        setTimeout(loadServerBackups, 1500);
+      } catch (err) { toast(err.message, true); }
     });
 
     checkAuth();
