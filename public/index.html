@@ -4,6 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>PeakPanel Web OS — PeakSMP Lifesteal</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <meta name="theme-color" content="#10b981" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PeakPanel" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -659,7 +666,7 @@
         <div class="brand-mark">P</div>
         <div>
           <div class="sb-title">PeakPanel OS</div>
-          <div class="sb-sub">v6.0 · Crystal Glass</div>
+          <div class="sb-sub">v7.0 · App + Alerts</div>
         </div>
       </div>
 
@@ -696,6 +703,11 @@
           Store Orders
           <span class="nav-badge warn" id="badgeOrders" style="display:none;">0</span>
         </button>
+        <button class="nav-item" data-tab="apps">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Staff Apps
+          <span class="nav-badge warn" id="badgeApps" style="display:none;">0</span>
+        </button>
         <button class="nav-item" data-tab="security">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           Ranks &amp; Security
@@ -722,6 +734,8 @@
             <span class="status-dot"></span>
             <span id="statusText">CHECKING</span>
           </div>
+          <button class="btn btn-sm" id="alertsBtn" title="Enable live notifications">🔔 Alerts</button>
+          <button class="btn btn-sm btn-primary" id="installAppBtn" style="display:none;">⬇ Install App</button>
           <span class="live-badge" title="Auto-syncing live every 1 second"><i></i>LIVE 1s</span>
           <button class="btn btn-sm" id="refreshAllBtn">↻ Refresh</button>
           <button class="btn btn-sm btn-danger" id="topLogoutBtn" style="display:none;">Lock</button>
@@ -1040,6 +1054,9 @@
               <button class="btn btn-sm btn-primary" id="fmNewFileBtn">+ New File</button>
             </div>
           </div>
+          <div class="toolbar" style="margin-bottom:10px;">
+            <input class="input" id="fmSearch" placeholder="Search files or folders..." />
+          </div>
           <div class="mono" id="fmPath" style="font-size:12px; color:var(--mint); margin-bottom:12px; padding:8px 12px; background:rgba(0,0,0,0.35); border:1px solid var(--border); border-radius:10px;">/</div>
           <div class="table-wrap">
             <table>
@@ -1074,6 +1091,20 @@
             <span id="ordersMeta">In-memory queue (auto-clears on restart)</span>
           </div>
           <div class="orders-grid" id="ordersGrid"></div>
+        </div>
+      </section>
+
+      <!-- ================= STAFF APPLICATIONS ================= -->
+      <section class="view" id="view-apps">
+        <div class="card">
+          <div class="card-title">
+            <h3>Staff Applications (peaksmp.store)</h3>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-sm" id="testAlertBtn">Test Alert</button>
+              <button class="btn btn-sm" id="refreshAppsBtn">↻ Refresh</button>
+            </div>
+          </div>
+          <div class="orders-grid" id="appsGrid"></div>
         </div>
       </section>
 
@@ -1235,6 +1266,8 @@
         loadAllocations();
       } else if (tab === "orders") {
         loadOrders();
+      } else if (tab === "apps") {
+        loadApps();
       } else if (tab === "security") {
         renderRanks();
         loadSecurity();
@@ -1411,6 +1444,12 @@
         const bo = $("#badgeOrders");
         if (data.pendingOrders > 0) { bo.style.display = "inline-block"; bo.textContent = data.pendingOrders; }
         else bo.style.display = "none";
+        const ba = $("#badgeApps");
+        if (ba) {
+          if ((data.newApps || 0) > 0) { ba.style.display = "inline-block"; ba.textContent = data.newApps; }
+          else ba.style.display = "none";
+        }
+        checkSmartAlerts(data);
 
         renderSparkline();
         renderOverviewAudit(data.recentAudit || []);
@@ -1563,7 +1602,7 @@
         state.cmdHistory.unshift(clean);
         state.cmdIdx = -1;
         toast(`Sent: ${clean}`);
-        setTimeout(loadLogs, 900);
+        setTimeout(loadLogs, 250);
       } catch (err) {
         toast(err.message, true);
       }
@@ -1762,7 +1801,9 @@
       $("#fmTbody").innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Loading...</td></tr>`;
       try {
         const data = await api(`/api/panel/files/list?dir=${encodeURIComponent(state.fmDir)}`);
-        const items = data.items || [];
+        state.fmItems = data.items || [];
+        const fq = ($("#fmSearch")?.value || "").toLowerCase();
+        const items = state.fmItems.filter((it) => !fq || String(it.name || "").toLowerCase().includes(fq));
         if (!items.length) {
           $("#fmTbody").innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Empty folder.</td></tr>`;
           return;
@@ -2191,6 +2232,163 @@
         };
       } catch {}
     }
+
+    // ============================================================
+    // PWA Service Worker + Install Button (Samsung Internet / Chrome)
+    // ============================================================
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    let deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = $("#installAppBtn");
+      if (btn) btn.style.display = "inline-flex";
+    });
+    $("#installAppBtn")?.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice.catch(() => {});
+      deferredInstallPrompt = null;
+      $("#installAppBtn").style.display = "none";
+    });
+
+    // ============================================================
+    // Smart Live Browser Notifications
+    // ============================================================
+    const alertState = { init: false, orders: 0, apps: 0, state: "", lastAuditId: 0 };
+
+    function updateAlertBtn() {
+      const btn = $("#alertsBtn");
+      if (!btn || !("Notification" in window)) return;
+      if (Notification.permission === "granted") {
+        btn.textContent = "🔔 Alerts ON";
+        btn.style.borderColor = "rgba(52,211,153,0.45)";
+        btn.style.color = "#6ee7b7";
+      } else {
+        btn.textContent = "🔔 Alerts";
+      }
+    }
+    updateAlertBtn();
+
+    async function sendAlert(title, body) {
+      toast(`${title}: ${body}`);
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      try {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        if (reg && reg.showNotification) {
+          reg.showNotification(title, { body, icon: "/icon.svg", badge: "/icon.svg", vibrate: [180, 80, 180] });
+        } else {
+          new Notification(title, { body, icon: "/icon.svg" });
+        }
+      } catch {}
+    }
+
+    $("#alertsBtn")?.addEventListener("click", async () => {
+      if (!("Notification" in window)) return toast("Browser notifications not supported", true);
+      const perm = await Notification.requestPermission();
+      updateAlertBtn();
+      if (perm === "granted") sendAlert("PeakPanel Alerts ON", "Orders, Staff Apps & security alerts active!");
+      else toast("Notification permission blocked", true);
+    });
+    $("#testAlertBtn")?.addEventListener("click", () => {
+      sendAlert("PeakPanel Test Alert", "Notifications bilkul sahi kaam kar rahe hain!");
+    });
+
+    function checkSmartAlerts(data) {
+      const curState = data.server?.state || "";
+      const curOrders = data.pendingOrders || 0;
+      const curApps = data.newApps || 0;
+      const topAudit = (data.recentAudit || [])[0];
+      const topId = topAudit ? Number(topAudit.id || 0) : 0;
+
+      if (!alertState.init) {
+        alertState.init = true;
+        alertState.orders = curOrders;
+        alertState.apps = curApps;
+        alertState.state = curState;
+        alertState.lastAuditId = topId;
+        return;
+      }
+      if (curOrders > alertState.orders) {
+        sendAlert("New Store Order!", `${curOrders} pending UPI order(s) on peaksmp.store`);
+      }
+      if (curApps > alertState.apps) {
+        sendAlert("New Staff Application!", `${curApps} unread staff application(s) received`);
+      }
+      if (alertState.state && curState && alertState.state !== curState) {
+        sendAlert("Server Status Changed", `PeakSMP Lifesteal is now ${curState.toUpperCase()}`);
+      }
+      if (topId > alertState.lastAuditId && topAudit && ["OP_SECURITY","BAN"].includes(topAudit.category)) {
+        sendAlert(`PeakPanel ${topAudit.category}`, `${topAudit.actor_name}: ${topAudit.details || topAudit.target || ""}`);
+      }
+      alertState.orders = curOrders;
+      alertState.apps = curApps;
+      alertState.state = curState;
+      if (topId > alertState.lastAuditId) alertState.lastAuditId = topId;
+    }
+
+    // Live Files Search Filter
+    $("#fmSearch")?.addEventListener("input", () => {
+      const fq = ($("#fmSearch").value || "").toLowerCase();
+      const items = (state.fmItems || []).filter((it) => !fq || String(it.name || "").toLowerCase().includes(fq));
+      if (!items.length) {
+        $("#fmTbody").innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No matching files.</td></tr>`;
+        return;
+      }
+      $("#fmTbody").innerHTML = items.map((it) => {
+        const safeName = esc(it.name);
+        const jsName = it.name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        return `<tr>
+          <td>${it.isFile ? "📄" : "📁"} <strong style="cursor:pointer;" onclick="${it.isFile ? `openFileEditor('${jsName}')` : `loadFiles(joinPath(state.fmDir,'${jsName}'))`}">${safeName}</strong></td>
+          <td>${it.isFile ? "File" : "Folder"}</td>
+          <td class="mono">${it.isFile ? fmtBytes(it.size) : "—"}</td>
+          <td class="mono">${fmtIsoIst(it.modifiedAt)}</td>
+          <td style="text-align:right; white-space:nowrap;">
+            ${it.isFile ? `<button class="btn btn-sm" onclick="openFileEditor('${jsName}')">Edit</button>` : `<button class="btn btn-sm" onclick="loadFiles(joinPath(state.fmDir,'${jsName}'))">Open</button>`}
+            <button class="btn btn-sm" onclick="renameRemote('${jsName}')">Rename</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteRemote('${jsName}')">Delete</button>
+          </td>
+        </tr>`;
+      }).join("");
+    });
+
+    // ============================================================
+    // Staff Applications Inbox
+    // ============================================================
+    async function loadApps() {
+      try {
+        const data = await api("/api/panel/applications");
+        const list = data.applications || [];
+        $("#appsGrid").innerHTML = list.length ? list.map((a) => `
+          <div class="order-card ${a.status === 'new' ? 'pending' : 'approved'}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong class="mono">${esc(a.id)}</strong>
+              <span class="cat-tag ${a.status === 'new' ? 'GIVE_CMD' : ''}">${esc(a.status.toUpperCase())}</span>
+            </div>
+            <div style="font-size:15px;font-weight:800;">${esc(a.title)}</div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.5;">
+              ${(a.fields || []).map((f) => `<div><strong style="color:var(--text);">${esc(f.name)}:</strong> ${esc(f.value)}</div>`).join("")}
+            </div>
+            <div class="mono" style="font-size:10.5px;color:var(--dim);">${fmtIsoIst(a.createdAt)}</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;">
+              <button class="btn btn-sm btn-primary" onclick="reviewApp('${esc(a.id)}')">${a.status === 'new' ? 'Mark Reviewed' : 'Mark New'}</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteApp('${esc(a.id)}')">Delete</button>
+            </div>
+          </div>`).join("") : `<div style="color:var(--muted);font-size:13px;">Abhi koi staff application nahi aayi hai.</div>`;
+      } catch (err) { toast(err.message, true); }
+    }
+    window.reviewApp = async (id) => {
+      try { await api(`/api/panel/applications/${encodeURIComponent(id)}/review`, { method: "POST" }); loadApps(); loadOverview(); }
+      catch (err) { toast(err.message, true); }
+    };
+    window.deleteApp = async (id) => {
+      if (!confirm("Delete this application?")) return;
+      try { await api(`/api/panel/applications/${encodeURIComponent(id)}`, { method: "DELETE" }); loadApps(); loadOverview(); }
+      catch (err) { toast(err.message, true); }
+    };
+    $("#refreshAppsBtn")?.addEventListener("click", loadApps);
 
     checkAuth();
   </script>
