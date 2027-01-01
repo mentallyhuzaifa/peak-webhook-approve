@@ -21,7 +21,7 @@ import initSqlJs from "sql.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const VERSION = "5.0.0";
+const VERSION = "6.0.0";
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
@@ -1243,6 +1243,119 @@ app.post("/api/panel/server-backups", requirePanelAuth, makeLimiter(5, 5 * 60 * 
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
+});
+
+// Backup Download URL, Restore, Lock Toggle & Delete
+app.get("/api/panel/server-backups/:uuid/download", requirePanelAuth, async (req, res) => {
+  try {
+    const uuid = String(req.params.uuid || "").replace(/[^a-zA-Z0-9-]/g, "");
+    if (!uuid) return res.status(400).json({ ok: false, error: "Invalid backup UUID" });
+    const r = await pteroRequest(`/backups/${uuid}/download`);
+    if (!r.ok) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Download URL error (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    const json = await r.json();
+    const url = json?.attributes?.url;
+    if (!url) return res.status(404).json({ ok: false, error: "Missing download URL" });
+    recordSecurityEvent("backup_download", getClientIp(req), uuid);
+    res.json({ ok: true, url });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/server-backups/:uuid/restore", requirePanelAuth, makeLimiter(5, 5 * 60 * 1000), async (req, res) => {
+  try {
+    const uuid = String(req.params.uuid || "").replace(/[^a-zA-Z0-9-]/g, "");
+    const truncate = Boolean(req.body?.truncate);
+    if (!uuid) return res.status(400).json({ ok: false, error: "Invalid backup UUID" });
+    const r = await pteroRequest(`/backups/${uuid}/restore`, {
+      method: "POST",
+      body: JSON.stringify({ truncate }),
+    });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Restore failed (${r.status}): ${txt.slice(0, 180)}` });
+    }
+    recordSecurityEvent("backup_restore", getClientIp(req), `${uuid} (truncate=${truncate})`);
+    res.json({ ok: true, uuid, truncate });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/server-backups/:uuid/lock", requirePanelAuth, async (req, res) => {
+  try {
+    const uuid = String(req.params.uuid || "").replace(/[^a-zA-Z0-9-]/g, "");
+    if (!uuid) return res.status(400).json({ ok: false, error: "Invalid backup UUID" });
+    const r = await pteroRequest(`/backups/${uuid}/lock`, { method: "POST" });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Lock toggle failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    recordSecurityEvent("backup_lock", getClientIp(req), uuid);
+    res.json({ ok: true, uuid });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete("/api/panel/server-backups/:uuid", requirePanelAuth, async (req, res) => {
+  try {
+    const uuid = String(req.params.uuid || "").replace(/[^a-zA-Z0-9-]/g, "");
+    if (!uuid) return res.status(400).json({ ok: false, error: "Invalid backup UUID" });
+    const r = await pteroRequest(`/backups/${uuid}`, { method: "DELETE" });
+    if (!r.ok && r.status !== 204) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Delete failed (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    recordSecurityEvent("backup_delete", getClientIp(req), uuid);
+    res.json({ ok: true, uuid });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================
+// Real-Time Live Console Stream (SSE)
+// ============================================================
+app.get("/api/panel/console/stream", requirePanelAuth, async (req, res) => {
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+
+  let closed = false;
+  let lastSnapshot = "";
+  let busy = false;
+
+  const pushLines = async () => {
+    if (closed || busy) return;
+    busy = true;
+    try {
+      const info = await fetchLatestLog(220);
+      const key = `${info.lines.length}|${info.lines[info.lines.length - 1] || ""}`;
+      if (key !== lastSnapshot) {
+        lastSnapshot = key;
+        res.write(`data: ${JSON.stringify({ ok: true, lines: info.lines, online: info.onlineEstimate })}\n\n`);
+      } else {
+        res.write(": ping\n\n");
+      }
+    } catch {
+      res.write(": err\n\n");
+    } finally {
+      busy = false;
+    }
+  };
+
+  await pushLines();
+  const timer = setInterval(pushLines, 1200);
+  req.on("close", () => {
+    closed = true;
+    clearInterval(timer);
+  });
 });
 
 // Security audit log endpoint
