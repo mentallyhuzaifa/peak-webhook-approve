@@ -1,7 +1,7 @@
 {
   "name": "peak-webhook-approve",
-  "version": "1.1.0",
-  "description": "Zero-bot-token Discord Webhook 1-Click Approve service with screenshot forwarding for peaksmp.store",
+  "version": "2.0.0",
+  "description": "Hardened zero-bot-token Discord Webhook 1-Click Approve service with screenshot forwarding for peaksmp.store",
   "main": "server.js",
   "type": "module",
   "scripts": {
