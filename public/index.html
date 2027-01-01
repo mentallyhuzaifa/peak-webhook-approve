@@ -1,0 +1,1472 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PeakPanel Web OS — PeakSMP Lifesteal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #060907;
+      --bg-2: #0a0f0c;
+      --surface: rgba(13, 19, 16, 0.86);
+      --surface-2: rgba(17, 26, 21, 0.92);
+      --surface-hover: rgba(25, 39, 31, 0.85);
+      --border: rgba(255, 255, 255, 0.065);
+      --border-strong: rgba(52, 211, 153, 0.24);
+      --text: #f2f7f4;
+      --muted: #8ea398;
+      --dim: #5d7267;
+      --mint: #34d399;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --amber: #f59e0b;
+      --red: #f87171;
+      --sky: #38bdf8;
+      --purple: #c084fc;
+      --radius: 18px;
+      --radius-sm: 12px;
+      --shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+      --font: "Inter", system-ui, -apple-system, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: var(--font);
+      color: var(--text);
+      background:
+        radial-gradient(900px 500px at 16% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
+        radial-gradient(760px 460px at 92% 12%, rgba(52, 211, 153, 0.09), transparent 62%),
+        radial-gradient(640px 420px at 50% 108%, rgba(5, 150, 105, 0.10), transparent 60%),
+        var(--bg);
+      background-attachment: fixed;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(52,211,153,0.35); }
+
+    /* ============================================================
+       Login Overlay
+       ============================================================ */
+    #loginOverlay {
+      position: fixed; inset: 0; z-index: 100;
+      display: grid; place-items: center; padding: 20px;
+      background:
+        radial-gradient(700px 420px at 50% 18%, rgba(16,185,129,0.18), transparent 65%),
+        rgba(6, 9, 7, 0.94);
+      backdrop-filter: blur(22px);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #loginOverlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    .login-card {
+      width: 100%; max-width: 420px;
+      background: linear-gradient(160deg, rgba(16, 26, 21, 0.95), rgba(9, 14, 11, 0.96));
+      border: 1px solid rgba(52, 211, 153, 0.22);
+      border-radius: 24px;
+      padding: 34px 30px;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.03) inset;
+      position: relative;
+      overflow: hidden;
+    }
+    .login-card::before {
+      content: ""; position: absolute; inset: -1px; pointer-events: none;
+      background: radial-gradient(380px 160px at 50% 0%, rgba(52,211,153,0.22), transparent 70%);
+    }
+    .login-brand {
+      display: flex; align-items: center; gap: 13px; margin-bottom: 24px; position: relative;
+    }
+    .brand-mark {
+      width: 42px; height: 42px; border-radius: 13px;
+      background: linear-gradient(135deg, #34d399, #059669);
+      display: grid; place-items: center; color: #04130c; font-weight: 800; font-size: 18px;
+      box-shadow: 0 10px 28px rgba(16, 185, 129, 0.38);
+      flex-shrink: 0;
+    }
+    .login-brand h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+    .login-brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .lock-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; color: var(--mint);
+      background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.25);
+      padding: 5px 10px; border-radius: 99px; margin-bottom: 18px; position: relative;
+    }
+    .field { margin-bottom: 14px; position: relative; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .input {
+      width: 100%; background: rgba(6, 10, 8, 0.9);
+      border: 1px solid var(--border); color: var(--text);
+      border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 14px;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input:focus { border-color: var(--mint); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.15); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text);
+      padding: 10px 15px; border-radius: 12px; font: inherit; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: transform 0.15s ease, background 0.2s, border-color 0.2s, box-shadow 0.2s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.14); }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #34d399, #10b981);
+      color: #03150c; border-color: transparent;
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.30);
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, #4ae3aa, #16c98e); box-shadow: 0 12px 30px rgba(16, 185, 129, 0.42); }
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.12); color: #fca5a5; border-color: rgba(248, 113, 113, 0.26);
+    }
+    .btn-danger:hover { background: rgba(248, 113, 113, 0.2); border-color: rgba(248, 113, 113, 0.4); }
+    .btn-amber {
+      background: rgba(245, 158, 11, 0.12); color: #fcd34d; border-color: rgba(245, 158, 11, 0.26);
+    }
+    .btn-amber:hover { background: rgba(245, 158, 11, 0.2); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 9px; }
+    .login-err { color: #fca5a5; font-size: 12.5px; min-height: 18px; margin: 6px 0 10px; }
+
+    /* ============================================================
+       App Shell Layout
+       ============================================================ */
+    .shell {
+      display: grid;
+      grid-template-columns: 236px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Sidebar with sliding liquid emerald pill */
+    .sidebar {
+      position: sticky; top: 0; height: 100vh;
+      padding: 20px 14px;
+      background: rgba(8, 12, 10, 0.86);
+      border-right: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      display: flex; flex-direction: column;
+      z-index: 20;
+    }
+    .sb-brand {
+      display: flex; align-items: center; gap: 11px;
+      padding: 6px 8px 20px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .sb-brand .brand-mark { width: 36px; height: 36px; border-radius: 11px; font-size: 15px; }
+    .sb-title { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }
+    .sb-sub { font-size: 11px; color: var(--mint); font-weight: 600; }
+
+    .nav-wrap { position: relative; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-pill {
+      position: absolute; left: 0; right: 0; height: 42px; border-radius: 12px;
+      background: linear-gradient(90deg, rgba(52, 211, 153, 0.20), rgba(16, 185, 129, 0.08));
+      border: 1px solid rgba(52, 211, 153, 0.30);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.16), inset 0 1px 0 rgba(255,255,255,0.08);
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s ease;
+      pointer-events: none; z-index: 0;
+    }
+    .nav-item {
+      position: relative; z-index: 1;
+      height: 42px; display: flex; align-items: center; gap: 11px;
+      padding: 0 13px; border-radius: 12px;
+      color: var(--muted); font-size: 13.5px; font-weight: 600;
+      background: transparent; border: none; cursor: pointer; text-align: left; width: 100%;
+      transition: color 0.22s ease;
+    }
+    .nav-item:hover { color: var(--text); }
+    .nav-item.active { color: #ecfdf5; }
+    .nav-item svg { width: 17px; height: 17px; opacity: 0.85; flex-shrink: 0; }
+    .nav-item.active svg { color: var(--mint); opacity: 1; }
+    .nav-badge {
+      margin-left: auto; font-size: 10.5px; font-weight: 700;
+      padding: 2px 7px; border-radius: 99px;
+      background: rgba(52,211,153,0.16); color: var(--mint);
+    }
+    .nav-badge.warn { background: rgba(245,158,11,0.18); color: #fcd34d; }
+
+    .sb-footer {
+      border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .sb-server-mini {
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      font-size: 11.5px; color: var(--muted);
+    }
+    .sb-server-mini strong { display: block; color: var(--text); font-size: 12px; margin-bottom: 2px; }
+
+    /* Main Content */
+    .main { padding: 24px 28px 40px; min-width: 0; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      margin-bottom: 22px; flex-wrap: wrap;
+    }
+    .greeting h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+    .greeting p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 13px; border-radius: 99px; font-size: 12px; font-weight: 700;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--dim);
+      box-shadow: 0 0 0 0 rgba(52,211,153,0.4);
+    }
+    .status-pill.online { border-color: rgba(52,211,153,0.32); color: #a7f3d0; }
+    .status-pill.online .status-dot {
+      background: var(--mint);
+      animation: pulse 2s infinite;
+    }
+    .status-pill.offline { border-color: rgba(248,113,113,0.3); color: #fca5a5; }
+    .status-pill.offline .status-dot { background: var(--red); }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(52,211,153,0.55); }
+      70% { box-shadow: 0 0 0 7px rgba(52,211,153,0); }
+      100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); }
+    }
+
+    /* Views */
+    .view { display: none; animation: fadeUp 0.28s ease; }
+    .view.active { display: block; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 12px 34px rgba(0,0,0,0.32);
+    }
+    .card-title {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-title h3 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+    .card-title span { font-size: 11.5px; color: var(--muted); }
+
+    /* Asymmetric Overview Grid */
+    .overview-top {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    /* Glowing Emerald Glass Server Card (signature video element) */
+    .glass-server-card {
+      position: relative; overflow: hidden; border-radius: 22px; padding: 22px;
+      background:
+        radial-gradient(280px 180px at 88% 12%, rgba(110, 231, 183, 0.34), transparent 65%),
+        radial-gradient(260px 190px at 0% 100%, rgba(16, 185, 129, 0.28), transparent 68%),
+        linear-gradient(135deg, #0b291d 0%, #071912 48%, #040d09 100%);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      box-shadow: 0 24px 55px rgba(0,0,0,0.55), 0 0 40px rgba(16, 185, 129, 0.14), inset 0 1px 0 rgba(255,255,255,0.16);
+      display: flex; flex-direction: column; justify-content: space-between; min-height: 226px;
+    }
+    .glass-server-card::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(115deg, transparent 28%, rgba(255,255,255,0.06) 45%, transparent 62%);
+    }
+    .gsc-top { display: flex; align-items: flex-start; justify-content: space-between; position: relative; z-index: 1; }
+    .gsc-chip {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 4px 9px; border-radius: 99px; color: #052214; background: var(--mint);
+    }
+    .gsc-name { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin-top: 6px; }
+    .gsc-ip-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 14px; position: relative; z-index: 1;
+      font-family: var(--mono); font-size: 13px; color: #d1fae5;
+    }
+    .gsc-copy {
+      background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.14);
+      color: #ecfdf5; border-radius: 8px; padding: 3px 8px; font-size: 11px; cursor: pointer;
+    }
+    .gsc-copy:hover { background: rgba(52,211,153,0.25); }
+    .gsc-meters {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; position: relative; z-index: 1;
+    }
+    .meter-box { background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 9px 10px; }
+    .meter-label { font-size: 10.5px; color: #9cd3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .meter-val { font-size: 14px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .meter-bar { height: 4px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; margin-top: 6px; }
+    .meter-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #10b981, #6ee7b7); width: 0%; transition: width 0.5s ease; }
+
+    /* Hero Sparkline + KPI Grid */
+    .hero-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .spark-card { padding: 18px 20px 14px; }
+    .spark-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .spark-big { font-size: 32px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+    .spark-sub { font-size: 12px; color: var(--muted); margin-top: 5px; }
+    .seg-pills {
+      display: inline-flex; background: rgba(0,0,0,0.35); border: 1px solid var(--border);
+      border-radius: 11px; padding: 3px; position: relative;
+    }
+    .seg-btn {
+      border: none; background: transparent; color: var(--muted);
+      font: inherit; font-size: 11.5px; font-weight: 700; padding: 5px 11px; border-radius: 8px; cursor: pointer;
+      transition: color 0.2s, background 0.2s;
+    }
+    .seg-btn.active { background: rgba(52,211,153,0.18); color: var(--mint); }
+    .spark-svg-wrap { width: 100%; height: 112px; margin-top: 10px; }
+    .spark-svg-wrap svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .kpi:hover { border-color: rgba(52,211,153,0.28); transform: translateY(-1px); }
+    .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; margin-top: 5px; font-variant-numeric: tabular-nums; }
+    .kpi-foot { font-size: 11px; color: var(--mint); margin-top: 4px; }
+
+    .overview-bottom {
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px;
+    }
+
+    /* Quick Actions Row */
+    .quick-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 12px; }
+    .quick-btn {
+      padding: 10px 8px; border-radius: 12px; background: rgba(255,255,255,0.035);
+      border: 1px solid var(--border); color: var(--text); font: inherit; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all 0.18s; text-align: center;
+    }
+    .quick-btn:hover { background: rgba(52,211,153,0.12); border-color: rgba(52,211,153,0.32); color: #d1fae5; }
+    .quick-btn.danger:hover { background: rgba(248,113,113,0.14); border-color: rgba(248,113,113,0.35); color: #fecaca; }
+
+    /* Activity Feed */
+    .feed-list { display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; }
+    .feed-item {
+      display: flex; align-items: flex-start; gap: 11px;
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.04);
+    }
+    .cat-tag {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
+      padding: 3px 8px; border-radius: 7px; white-space: nowrap; flex-shrink: 0;
+      background: rgba(52,211,153,0.14); color: var(--mint);
+    }
+    .cat-tag.OP_SECURITY, .cat-tag.BAN { background: rgba(248,113,113,0.16); color: #fca5a5; }
+    .cat-tag.GIVE_CMD, .cat-tag.CREATIVE { background: rgba(245,158,11,0.16); color: #fcd34d; }
+    .cat-tag.CRATE, .cat-tag.KIT { background: rgba(56,189,248,0.16); color: #7dd3fc; }
+    .cat-tag.RESTORE { background: rgba(192,132,252,0.16); color: #d8b4fe; }
+    .feed-body { min-width: 0; flex: 1; font-size: 12.5px; line-height: 1.4; }
+    .feed-body strong { color: var(--text); }
+    .feed-meta { font-size: 11px; color: var(--dim); margin-top: 2px; font-family: var(--mono); }
+
+    /* Console */
+    .console-box {
+      background: #040705; border: 1px solid var(--border); border-radius: 14px;
+      padding: 13px 14px; font-family: var(--mono); font-size: 11.8px; line-height: 1.55;
+      overflow-y: auto; max-height: 460px; min-height: 220px; color: #b7ccc0;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .console-box.mini { max-height: 245px; min-height: 180px; font-size: 11px; }
+    .log-warn { color: #fbbf24; }
+    .log-err { color: #f87171; }
+    .log-join { color: #34d399; }
+    .cmd-bar { display: flex; gap: 10px; margin-top: 12px; }
+    .cmd-bar .input { font-family: var(--mono); font-size: 13px; }
+    .chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .chip {
+      font-family: var(--mono); font-size: 11px; padding: 5px 10px; border-radius: 99px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .chip:hover { color: var(--mint); border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.08); }
+
+    /* Sliding Sub-Tabs (PeakPanel) */
+    .subtab-bar {
+      position: relative; display: inline-flex; padding: 4px; border-radius: 14px;
+      background: rgba(8, 12, 10, 0.9); border: 1px solid var(--border); margin-bottom: 16px;
+      max-width: 100%; overflow-x: auto;
+    }
+    .subtab-pill {
+      position: absolute; top: 4px; bottom: 4px; left: 4px; border-radius: 10px;
+      background: linear-gradient(135deg, rgba(52,211,153,0.24), rgba(16,185,129,0.14));
+      border: 1px solid rgba(52,211,153,0.36);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none; z-index: 0;
+    }
+    .subtab-btn {
+      position: relative; z-index: 1; border: none; background: transparent;
+      color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 700;
+      padding: 8px 15px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+      transition: color 0.2s;
+    }
+    .subtab-btn.active { color: #ecfdf5; }
+
+    /* Tables */
+    .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+    .toolbar .input { max-width: 280px; padding: 9px 12px; font-size: 13px; }
+    .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--muted); padding: 11px 13px; background: rgba(255,255,255,0.025);
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    td { padding: 11px 13px; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .mono { font-family: var(--mono); font-size: 11.8px; }
+
+    /* Cards grids */
+    .ops-grid, .homes-grid, .ranks-grid, .orders-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 13px;
+    }
+    .mini-card {
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px;
+    }
+    .order-card {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .order-card.pending { border-color: rgba(245,158,11,0.34); }
+    .order-card.approved { border-color: rgba(52,211,153,0.32); }
+    .order-card.rejected { border-color: rgba(248,113,113,0.28); opacity: 0.8; }
+
+    /* Rank Swatches */
+    .rank-card { border-radius: 16px; padding: 16px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); position: relative; overflow: hidden; }
+    .rank-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 7px; }
+
+    /* Toast */
+    #toastWrap { position: fixed; right: 20px; bottom: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      background: #0d1612; border: 1px solid rgba(52,211,153,0.35); color: var(--text);
+      padding: 11px 15px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.55); animation: fadeUp 0.22s ease; max-width: 340px;
+    }
+    .toast.err { border-color: rgba(248,113,113,0.45); color: #fecaca; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px);
+      display: none; place-items: center; padding: 20px;
+    }
+    .modal-bg.open { display: grid; }
+    .modal-box {
+      max-width: 680px; width: 100%; background: #0c1410; border: 1px solid var(--border-strong);
+      border-radius: 20px; padding: 20px; box-shadow: var(--shadow);
+    }
+    .modal-box img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: #040705; }
+
+    /* Responsive */
+    @media (max-width: 1120px) {
+      .overview-top { grid-template-columns: 1fr; }
+      .overview-bottom { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 780px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 14px; }
+      .nav-wrap { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+      .nav-pill { display: none; }
+      .nav-item { width: auto; white-space: nowrap; }
+      .nav-item.active { background: rgba(52,211,153,0.16); border: 1px solid rgba(52,211,153,0.3); }
+      .sb-footer { display: none; }
+      .main { padding: 16px; }
+      .quick-row { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Owner Login Gate -->
+  <div id="loginOverlay">
+    <form class="login-card" id="loginForm" autocomplete="off">
+      <div class="login-brand">
+        <div class="brand-mark">P</div>
+        <div>
+          <h1>PeakPanel Web OS</h1>
+          <p>PeakSMP Lifesteal · Owner Command Center</p>
+        </div>
+      </div>
+      <div class="lock-pill">● Owner-Only Encrypted Session</div>
+      <div class="field">
+        <label for="loginKey">Admin Access Key</label>
+        <input class="input" type="password" id="loginKey" placeholder="Enter your ADMIN_KEY" required autofocus />
+      </div>
+      <div class="field" id="totpField" style="display:none;">
+        <label for="loginTotp">Authenticator 2FA Code (6 digits)</label>
+        <input class="input mono" type="text" id="loginTotp" inputmode="numeric" maxlength="6" placeholder="000000" />
+      </div>
+      <div class="login-err" id="loginErr"></div>
+      <button class="btn btn-primary" type="submit" style="width:100%; padding:12px;" id="loginBtn">Unlock Dashboard</button>
+    </form>
+  </div>
+
+  <!-- App Shell -->
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="sb-brand">
+        <div class="brand-mark">P</div>
+        <div>
+          <div class="sb-title">PeakPanel OS</div>
+          <div class="sb-sub">v3.0 · Lifesteal</div>
+        </div>
+      </div>
+
+      <nav class="nav-wrap" id="sideNav">
+        <div class="nav-pill" id="navPill"></div>
+        <button class="nav-item active" data-tab="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          Overview
+        </button>
+        <button class="nav-item" data-tab="players">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Players &amp; OPs
+          <span class="nav-badge" id="badgeOnline">0</span>
+        </button>
+        <button class="nav-item" data-tab="peakpanel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+          PeakPanel
+          <span class="nav-badge" id="badgeAudit">0</span>
+        </button>
+        <button class="nav-item" data-tab="console">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          Console
+        </button>
+        <button class="nav-item" data-tab="orders">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+          Store Orders
+          <span class="nav-badge warn" id="badgeOrders" style="display:none;">0</span>
+        </button>
+        <button class="nav-item" data-tab="security">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Ranks &amp; Security
+        </button>
+      </nav>
+
+      <div class="sb-footer">
+        <div class="sb-server-mini">
+          <strong>pksmp.lol:25579</strong>
+          Quantum · Ryzen 9 5900X
+        </div>
+        <button class="btn btn-sm" id="logoutBtn" style="width:100%;">Lock &amp; Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="greeting">
+          <h2 id="greetingText">Good evening, Huzaifa</h2>
+          <p id="istClock">Loading IST time...</p>
+        </div>
+        <div class="topbar-right">
+          <div class="status-pill" id="statusPill">
+            <span class="status-dot"></span>
+            <span id="statusText">CHECKING</span>
+          </div>
+          <button class="btn btn-sm" id="refreshAllBtn">↻ Refresh</button>
+          <button class="btn btn-sm btn-danger" id="topLogoutBtn" style="display:none;">Lock</button>
+        </div>
+      </header>
+
+      <!-- ================= OVERVIEW ================= -->
+      <section class="view active" id="view-overview">
+        <div class="overview-top">
+          <div>
+            <div class="glass-server-card">
+              <div class="gsc-top">
+                <div>
+                  <div class="gsc-chip" id="gscChip">LIFESTEAL S3</div>
+                  <div class="gsc-name">PeakSMP Lifesteal</div>
+                </div>
+                <span class="mono" style="font-size:11px; color:#a7f3d0; opacity:0.85;">#91a39e53</span>
+              </div>
+
+              <div class="gsc-ip-row">
+                <span>pksmp.lol:25579</span>
+                <button class="gsc-copy" id="copyIpBtn">Copy</button>
+                <span style="margin-left:auto; font-size:11px; color:#9cd3b8;" id="gscUptime">Uptime --</span>
+              </div>
+
+              <div class="gsc-meters">
+                <div class="meter-box">
+                  <div class="meter-label">RAM</div>
+                  <div class="meter-val" id="mRam">--</div>
+                  <div class="meter-bar"><i id="bRam"></i></div>
+                </div>
+                <div class="meter-box">
+                  <div class="meter-label">CPU</div>
+                  <div class="meter-val" id="mCpu">--</div>
+                  <div class="meter-bar"><i id="bCpu"></i></div>
+                </div>
+                <div class="meter-box">
+                  <div class="meter-label">Disk</div>
+                  <div class="meter-val" id="mDisk">--</div>
+                  <div class="meter-bar"><i id="bDisk"></i></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="quick-row">
+              <button class="quick-btn" data-power="start">▶ Start</button>
+              <button class="quick-btn" data-power="restart">↻ Restart</button>
+              <button class="quick-btn danger" data-power="stop">■ Stop</button>
+              <button class="quick-btn" id="syncDbBtn">⟳ Sync DB</button>
+            </div>
+          </div>
+
+          <div class="hero-col">
+            <div class="card spark-card">
+              <div class="spark-head">
+                <div>
+                  <div class="spark-big" id="sparkVal">--</div>
+                  <div class="spark-sub" id="sparkSub">Live server telemetry · refreshes every 12s</div>
+                </div>
+                <div class="seg-pills" id="sparkToggle">
+                  <button class="seg-btn active" data-metric="cpu">CPU %</button>
+                  <button class="seg-btn" data-metric="ram">RAM GB</button>
+                  <button class="seg-btn" data-metric="players">Players</button>
+                </div>
+              </div>
+              <div class="spark-svg-wrap" id="sparkWrap"></div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi-label">Live Players</div>
+                <div class="kpi-val" id="kpiOnline">0</div>
+                <div class="kpi-foot" id="kpiOnlineSub">Estimated from log</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Operators</div>
+                <div class="kpi-val" id="kpiOps">0</div>
+                <div class="kpi-foot">ops.json synced</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">PeakPanel Backups</div>
+                <div class="kpi-val" id="kpiBackups">0</div>
+                <div class="kpi-foot" id="kpiPlayersDb">0 total players</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Pending Orders</div>
+                <div class="kpi-val" id="kpiOrders">0</div>
+                <div class="kpi-foot">peaksmp.store UPI</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="overview-bottom">
+          <div class="card">
+            <div class="card-title">
+              <h3>Recent PeakPanel Activity</h3>
+              <button class="btn btn-sm" data-goto="peakpanel">Open All →</button>
+            </div>
+            <div class="feed-list" id="overviewAudit"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <h3>Live Console Preview</h3>
+              <button class="btn btn-sm" data-goto="console">Full Console →</button>
+            </div>
+            <div class="console-box mini" id="overviewConsole">Loading logs...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PLAYERS & OPS ================= -->
+      <section class="view" id="view-players">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">
+            <h3>Online Right Now</h3>
+            <span id="onlineSummary">0 detected</span>
+          </div>
+          <div id="onlineChips" class="chip-row" style="margin-top:0;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">
+            <h3>Server Operators (ops.json)</h3>
+            <span id="opsCountLabel">0 OPs</span>
+          </div>
+          <div class="ops-grid" id="opsGrid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <h3>Quick Player Action</h3>
+            <span>Executes live on PeakSMP Lifesteal</span>
+          </div>
+          <div class="toolbar">
+            <input class="input" id="actPlayer" placeholder="Minecraft IGN (e.g. .Steve or Player)" />
+            <select class="input" id="actType" style="max-width:155px;">
+              <option value="kick">Kick</option>
+              <option value="ban">Ban</option>
+              <option value="unban">Unban (Pardon)</option>
+              <option value="op">Give OP</option>
+              <option value="deop">Remove OP</option>
+              <option value="heal">Heal</option>
+              <option value="rank">Grant Rank</option>
+            </select>
+            <input class="input" id="actVal" placeholder="Reason or rank name (aurora..frostborn)" />
+            <button class="btn btn-primary" id="runPlayerActBtn">Execute</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <div class="card-title">
+            <h3>PeakPanel Player Database</h3>
+            <input class="input" id="playerSearch" placeholder="Search IGN..." style="max-width:220px; padding:7px 11px; font-size:12.5px;" />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Player</th><th>Playtime</th><th>K / D</th><th>Hearts</th><th>World &amp; Coords</th><th>Blocks</th><th>Last Join</th></tr>
+              </thead>
+              <tbody id="playersTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PEAKPANEL ================= -->
+      <section class="view" id="view-peakpanel">
+        <div class="subtab-bar" id="ppSubTabs">
+          <div class="subtab-pill" id="ppSubPill"></div>
+          <button class="subtab-btn active" data-pp="audit">Audit Logs</button>
+          <button class="subtab-btn" data-pp="backups">Backups</button>
+          <button class="subtab-btn" data-pp="homes">Homes &amp; Bases</button>
+          <button class="subtab-btn" data-pp="events">Server Events</button>
+        </div>
+
+        <div class="card" id="pp-audit-panel">
+          <div class="toolbar">
+            <input class="input" id="auditSearch" placeholder="Search actor, target, details..." />
+            <select class="input" id="auditCat" style="max-width:190px;">
+              <option value="ALL">All Categories</option>
+              <option value="OP_SECURITY">OP_SECURITY</option>
+              <option value="GIVE_CMD">GIVE_CMD</option>
+              <option value="CREATIVE">CREATIVE</option>
+              <option value="CRATE">CRATE</option>
+              <option value="KIT">KIT</option>
+              <option value="OP_CMD">OP_CMD</option>
+              <option value="BAN">BAN</option>
+              <option value="RESTORE">RESTORE</option>
+            </select>
+            <button class="btn btn-sm" id="ppForceBtn" style="margin-left:auto;">⟳ Sync SQLite</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time (IST)</th><th>Category</th><th>Actor</th><th>Target</th><th>Details</th></tr></thead>
+              <tbody id="auditTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="pp-backups-panel" style="display:none;">
+          <div class="toolbar">
+            <input class="input" id="backupSearch" placeholder="Search player, type, killer..." />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time (IST)</th><th>Player</th><th>Type</th><th>Reason / Killer</th><th>Items</th><th>Location</th><th>Status</th></tr></thead>
+              <tbody id="backupsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="pp-homes-panel" style="display:none;">
+          <div class="card-title"><h3>Saved Player Homes &amp; Bases</h3><span id="homesCount">0 homes</span></div>
+          <div class="homes-grid" id="homesGrid"></div>
+        </div>
+
+        <div class="card" id="pp-events-panel" style="display:none;">
+          <div class="card-title"><h3>PeakPanel Server Events</h3><span>Restarts, boots &amp; uptime</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time (IST)</th><th>Event</th><th>Uptime</th><th>Details</th></tr></thead>
+              <tbody id="eventsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CONSOLE ================= -->
+      <section class="view" id="view-console">
+        <div class="card">
+          <div class="card-title">
+            <h3>Live Server Console (logs/latest.log)</h3>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-sm" id="refreshLogsBtn">↻ Tail Now</button>
+            </div>
+          </div>
+          <div class="console-box" id="fullConsole">Loading logs...</div>
+          <form class="cmd-bar" id="cmdForm">
+            <input class="input" id="cmdInput" placeholder="Enter console command without leading / (e.g. list, save-all)" autocomplete="off" />
+            <button class="btn btn-primary" type="submit">Send</button>
+          </form>
+          <div class="chip-row">
+            <button class="chip" data-cmd="list">list</button>
+            <button class="chip" data-cmd="tps">tps</button>
+            <button class="chip" data-cmd="save-all">save-all</button>
+            <button class="chip" data-cmd="whitelist list">whitelist list</button>
+            <button class="chip" data-cmd="peakpanel reload">peakpanel reload</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= STORE ORDERS ================= -->
+      <section class="view" id="view-orders">
+        <div class="card">
+          <div class="card-title">
+            <h3>peaksmp.store UPI Orders</h3>
+            <span id="ordersMeta">In-memory queue (auto-clears on restart)</span>
+          </div>
+          <div class="orders-grid" id="ordersGrid"></div>
+        </div>
+      </section>
+
+      <!-- ================= RANKS & SECURITY ================= -->
+      <section class="view" id="view-security">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title"><h3>Season 3 Store Ranks (LuckPerms Allowlist)</h3><span>Auto-delivered to Java + Bedrock (.IGN)</span></div>
+          <div class="ranks-grid" id="ranksGrid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <h3>Owner Security &amp; Access Audit</h3>
+            <span id="secMeta">Checking...</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time (IST)</th><th>Event</th><th>IP</th><th>Detail</th></tr></thead>
+              <tbody id="secTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Screenshot Modal -->
+  <div class="modal-bg" id="shotModal">
+    <div class="modal-box">
+      <div class="card-title">
+        <h3 id="shotTitle">Payment Screenshot</h3>
+        <button class="btn btn-sm" id="closeShotBtn">Close</button>
+      </div>
+      <img id="shotImg" alt="Payment proof" />
+    </div>
+  </div>
+
+  <div id="toastWrap"></div>
+
+  <script>
+    const state = {
+      tab: "overview",
+      ppTab: "audit",
+      sparkMetric: "cpu",
+      overview: null,
+      pp: null,
+      orders: [],
+      cmdHistory: [],
+      cmdIdx: -1,
+      pollTimer: null,
+    };
+
+    const RANKS = [
+      { id: "aurora", name: "Aurora", price: "₹149", w: 21, color: "#34d399" },
+      { id: "blizzard", name: "Blizzard", price: "₹299", w: 22, color: "#38bdf8" },
+      { id: "glacier", name: "Glacier", price: "₹349", w: 23, color: "#fbbf24" },
+      { id: "snowflake", name: "Snowflake", price: "₹599", w: 24, color: "#f87171" },
+      { id: "frostborn", name: "Frostborn", price: "₹749", w: 25, color: "#c084fc" },
+    ];
+
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => [...document.querySelectorAll(s)];
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function toast(msg, isErr = false) {
+      const el = document.createElement("div");
+      el.className = "toast" + (isErr ? " err" : "");
+      el.textContent = msg;
+      $("#toastWrap").appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+
+    function fmtUptime(sec) {
+      if (!sec) return "0m";
+      const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+      if (d > 0) return `${d}d ${h}h`;
+      if (h > 0) return `${h}h ${m}m`;
+      return `${m}m`;
+    }
+
+    function fmtPlaytime(ms) {
+      if (!ms) return "0m";
+      const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
+      return h > 0 ? `${h}h ${m}m` : `${m}m`;
+    }
+
+    function fmtIsoIst(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const istHour = Number(now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }));
+      const greet = istHour < 12 ? "Good morning" : istHour < 17 ? "Good afternoon" : "Good evening";
+      $("#greetingText").textContent = `${greet}, Huzaifa`;
+      $("#istClock").textContent = now.toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true
+      }) + " IST · PeakSMP Lifesteal";
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Sliding Pill Helpers (inspired by reference video)
+    function moveNavPill() {
+      const active = $(".nav-item.active");
+      const pill = $("#navPill");
+      if (!active || !pill) return;
+      pill.style.transform = `translateY(${active.offsetTop}px)`;
+      pill.style.height = `${active.offsetHeight}px`;
+    }
+    function moveSubPill() {
+      const active = $(".subtab-btn.active");
+      const pill = $("#ppSubPill");
+      if (!active || !pill) return;
+      pill.style.transform = `translateX(${active.offsetLeft - 4}px)`;
+      pill.style.width = `${active.offsetWidth}px`;
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${tab}`));
+      moveNavPill();
+      if (tab === "peakpanel") {
+        setTimeout(moveSubPill, 20);
+        if (!state.pp) loadPeakPanel(false);
+      } else if (tab === "players") {
+        if (!state.pp) loadPeakPanel(false);
+      } else if (tab === "console") {
+        loadLogs();
+      } else if (tab === "orders") {
+        loadOrders();
+      } else if (tab === "security") {
+        renderRanks();
+        loadSecurity();
+      }
+    }
+
+    $$(".nav-item").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    $$("[data-goto]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.goto)));
+    $$(".subtab-btn").forEach((b) => b.addEventListener("click", () => {
+      state.ppTab = b.dataset.pp;
+      $$(".subtab-btn").forEach((x) => x.classList.toggle("active", x === b));
+      ["audit","backups","homes","events"].forEach((k) => {
+        const el = $(`#pp-${k}-panel`);
+        if (el) el.style.display = k === state.ppTab ? "block" : "none";
+      });
+      moveSubPill();
+    }));
+    window.addEventListener("resize", () => { moveNavPill(); moveSubPill(); });
+
+    // API Helper
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        credentials: "same-origin",
+        headers: { ...(opts.body ? { "Content-Type": "application/json" } : {}), ...(opts.headers || {}) },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (res.status === 401 && !url.includes("/api/panel/login") && !url.includes("/api/panel/me")) {
+        showLogin(true);
+        throw new Error("Session expired — please sign in again.");
+      }
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function showLogin(show, totpReq = false) {
+      $("#loginOverlay").classList.toggle("hidden", !show);
+      if (totpReq) $("#totpField").style.display = "block";
+      if (!show) setTimeout(moveNavPill, 50);
+    }
+
+    async function checkAuth() {
+      try {
+        const me = await api("/api/panel/me");
+        if (me.totpRequired) $("#totpField").style.display = "block";
+        if (me.authenticated) {
+          showLogin(false);
+          startApp();
+        } else {
+          showLogin(true, me.totpRequired);
+        }
+      } catch {
+        showLogin(true);
+      }
+    }
+
+    $("#loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("#loginErr").textContent = "";
+      $("#loginBtn").disabled = true;
+      try {
+        await api("/api/panel/login", {
+          method: "POST",
+          body: JSON.stringify({ key: $("#loginKey").value, totp: $("#loginTotp").value }),
+        });
+        $("#loginKey").value = "";
+        $("#loginTotp").value = "";
+        showLogin(false);
+        toast("Unlocked PeakPanel Web OS");
+        startApp();
+      } catch (err) {
+        $("#loginErr").textContent = err.message;
+      } finally {
+        $("#loginBtn").disabled = false;
+      }
+    });
+
+    async function doLogout() {
+      await api("/api/panel/logout", { method: "POST" }).catch(() => {});
+      clearInterval(state.pollTimer);
+      showLogin(true);
+    }
+    $("#logoutBtn").addEventListener("click", doLogout);
+    $("#topLogoutBtn").addEventListener("click", doLogout);
+
+    // Log coloring
+    function renderLogLines(container, lines) {
+      if (!lines || !lines.length) {
+        container.textContent = "No log lines available yet.";
+        return;
+      }
+      const html = lines.map((line) => {
+        const safe = esc(line);
+        if (/ERROR|SEVERE|Exception|FATAL/i.test(line)) return `<span class="log-err">${safe}</span>`;
+        if (/WARN/i.test(line)) return `<span class="log-warn">${safe}</span>`;
+        if (/joined the game|Done \(/i.test(line)) return `<span class="log-join">${safe}</span>`;
+        return safe;
+      }).join("\n");
+      const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+      container.innerHTML = html;
+      if (atBottom) container.scrollTop = container.scrollHeight;
+    }
+
+    // Smooth SVG Area Sparkline
+    function renderSparkline() {
+      const wrap = $("#sparkWrap");
+      const hist = (state.overview?.history || []);
+      const metric = state.sparkMetric;
+      const key = metric === "ram" ? "ram" : metric === "players" ? "players" : "cpu";
+      const vals = hist.length >= 2 ? hist.map((p) => Number(p[key] || 0)) : [0, 0];
+      const latest = vals[vals.length - 1];
+      $("#sparkVal").textContent = metric === "ram" ? `${latest.toFixed(2)} GB` : metric === "players" ? `${latest} Online` : `${latest.toFixed(1)}%`;
+      $("#sparkSub").textContent = metric === "ram"
+        ? `Memory allocation · 16 GB limit`
+        : metric === "players"
+        ? `Live online estimate · ${hist.length} sample(s)`
+        : `CPU utilization · Ryzen 9 5900X`;
+
+      const w = 600, h = 104, pad = 6;
+      const max = Math.max(metric === "cpu" ? 50 : metric === "ram" ? 8 : 5, ...vals) * 1.15;
+      const pts = vals.map((v, i) => {
+        const x = pad + (i / Math.max(1, vals.length - 1)) * (w - pad * 2);
+        const y = h - pad - (v / max) * (h - pad * 2);
+        return [x, y];
+      });
+      const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+      const areaPath = `${linePath} L${pts[pts.length - 1][0].toFixed(1)},${h} L${pts[0][0].toFixed(1)},${h} Z`;
+      const lastPt = pts[pts.length - 1];
+
+      wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="mintGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#34d399" stop-opacity="0.38"/>
+            <stop offset="100%" stop-color="#34d399" stop-opacity="0.01"/>
+          </linearGradient>
+        </defs>
+        <path d="${areaPath}" fill="url(#mintGrad)" />
+        <path d="${linePath}" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${lastPt[0].toFixed(1)}" cy="${lastPt[1].toFixed(1)}" r="4.5" fill="#ecfdf5" stroke="#10b981" stroke-width="2.5"/>
+      </svg>`;
+    }
+
+    $$("#sparkToggle .seg-btn").forEach((b) => b.addEventListener("click", () => {
+      state.sparkMetric = b.dataset.metric;
+      $$("#sparkToggle .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+      renderSparkline();
+    }));
+
+    // Load Overview
+    async function loadOverview() {
+      try {
+        const data = await api("/api/panel/overview");
+        state.overview = data;
+        const s = data.server;
+        const pill = $("#statusPill");
+        pill.className = "status-pill " + (s.state === "running" ? "online" : s.state === "offline" ? "offline" : "");
+        $("#statusText").textContent = s.state.toUpperCase();
+
+        $("#gscUptime").textContent = `Uptime ${fmtUptime(s.uptimeSec)}`;
+        $("#mRam").textContent = `${s.ramUsedGb}G`;
+        $("#bRam").style.width = `${Math.min(100, (s.ramUsedGb / s.ramLimitGb) * 100)}%`;
+        $("#mCpu").textContent = `${s.cpuPct}%`;
+        $("#bCpu").style.width = `${Math.min(100, (s.cpuPct / s.cpuLimitPct) * 100)}%`;
+        $("#mDisk").textContent = `${s.diskUsedGb}G`;
+        $("#bDisk").style.width = `${Math.min(100, (s.diskUsedGb / s.diskLimitGb) * 100)}%`;
+
+        $("#kpiOnline").textContent = data.onlinePlayers.length;
+        $("#badgeOnline").textContent = data.onlinePlayers.length;
+        $("#kpiOps").textContent = data.ops.length;
+        $("#kpiBackups").textContent = data.counts?.backups || 0;
+        $("#kpiPlayersDb").textContent = `${data.counts?.players || 0} tracked players`;
+        $("#kpiOrders").textContent = data.pendingOrders || 0;
+        $("#badgeAudit").textContent = data.counts?.audit || 0;
+        const bo = $("#badgeOrders");
+        if (data.pendingOrders > 0) { bo.style.display = "inline-block"; bo.textContent = data.pendingOrders; }
+        else bo.style.display = "none";
+
+        renderSparkline();
+        renderOverviewAudit(data.recentAudit || []);
+        renderLogLines($("#overviewConsole"), data.logsTail || []);
+        renderOnlineAndOps(data.onlinePlayers || [], data.ops || []);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderOverviewAudit(rows) {
+      if (!rows.length) {
+        $("#overviewAudit").innerHTML = `<div style="color:var(--muted); font-size:13px;">No PeakPanel audit entries yet.</div>`;
+        return;
+      }
+      $("#overviewAudit").innerHTML = rows.map((r) => `
+        <div class="feed-item">
+          <span class="cat-tag ${esc(r.category)}">${esc(r.category)}</span>
+          <div class="feed-body">
+            <strong>${esc(r.actor_name)}</strong>${r.target ? ` → ${esc(r.target)}` : ""}
+            <div style="color:var(--muted); font-size:12px;">${esc(r.details || "")}</div>
+            <div class="feed-meta">${esc(r.ist_time || "")}</div>
+          </div>
+        </div>`).join("");
+    }
+
+    function renderOnlineAndOps(online, ops) {
+      $("#onlineSummary").textContent = `${online.length} detected from latest.log`;
+      $("#onlineChips").innerHTML = online.length
+        ? online.map((p) => `<button class="chip" onclick="$('#actPlayer').value='${esc(p)}'">● ${esc(p)}</button>`).join("")
+        : `<span style="color:var(--muted); font-size:13px;">No online players detected in current log window.</span>`;
+
+      $("#opsCountLabel").textContent = `${ops.length} operator(s)`;
+      $("#opsGrid").innerHTML = ops.length ? ops.map((o) => `
+        <div class="mini-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${esc(o.name)}</strong>
+            <span class="cat-tag OP_SECURITY">LVL ${esc(o.level || 4)}</span>
+          </div>
+          <div class="mono" style="color:var(--dim); font-size:10.5px; margin:6px 0 10px;">${esc(o.uuid || "")}</div>
+          <button class="btn btn-sm btn-danger" style="width:100%;" onclick="quickPlayerCmd('${esc(o.name)}','deop')">Remove OP</button>
+        </div>`).join("") : `<div style="color:var(--muted);">No operators found.</div>`;
+    }
+
+    // Load PeakPanel SQLite data
+    async function loadPeakPanel(force = false) {
+      try {
+        const data = await api(`/api/panel/peakpanel${force ? "?force=1" : ""}`);
+        state.pp = data;
+        renderPlayersTable();
+        renderAuditTable();
+        renderBackupsTable();
+        renderHomesGrid();
+        renderEventsTable();
+        if (force) toast("Synced live peekpanel.db");
+      } catch (err) {
+        toast("PeakPanel DB sync failed: " + err.message, true);
+      }
+    }
+
+    function renderPlayersTable() {
+      const q = ($("#playerSearch").value || "").toLowerCase();
+      const rows = (state.pp?.players || []).filter((p) => !q || String(p.name || "").toLowerCase().includes(q));
+      $("#playersTbody").innerHTML = rows.length ? rows.map((p) => `
+        <tr>
+          <td><strong>${esc(p.name)}</strong></td>
+          <td class="mono">${fmtPlaytime(p.playtime_ms)}</td>
+          <td class="mono">${p.kills || 0} / ${p.deaths || 0}</td>
+          <td class="mono">${Number(p.last_hearts || 0).toFixed(1)}</td>
+          <td class="mono">${esc(p.last_world || "—")} (${p.last_x ?? 0}, ${p.last_y ?? 0}, ${p.last_z ?? 0})</td>
+          <td class="mono">${p.blocks_mined || 0}</td>
+          <td class="mono">${fmtIsoIst(p.last_join)}</td>
+        </tr>`).join("") : `<tr><td colspan="7" style="color:var(--muted);">No players found.</td></tr>`;
+    }
+
+    function renderAuditTable() {
+      const q = ($("#auditSearch").value || "").toLowerCase();
+      const cat = $("#auditCat").value;
+      const rows = (state.pp?.audit || []).filter((r) => {
+        if (cat !== "ALL" && r.category !== cat) return false;
+        if (!q) return true;
+        return `${r.actor_name} ${r.target} ${r.details} ${r.category}`.toLowerCase().includes(q);
+      });
+      $("#auditTbody").innerHTML = rows.length ? rows.map((r) => `
+        <tr>
+          <td class="mono">${esc(r.ist_time || "—")}</td>
+          <td><span class="cat-tag ${esc(r.category)}">${esc(r.category)}</span></td>
+          <td><strong>${esc(r.actor_name)}</strong>${r.is_op ? ' <span style="color:var(--amber);font-size:10px;">OP</span>' : ""}</td>
+          <td class="mono">${esc(r.target || "—")}</td>
+          <td style="max-width:420px;">${esc(r.details || "")}</td>
+        </tr>`).join("") : `<tr><td colspan="5" style="color:var(--muted);">No matching audit logs.</td></tr>`;
+    }
+
+    function renderBackupsTable() {
+      const q = ($("#backupSearch").value || "").toLowerCase();
+      const rows = (state.pp?.backups || []).filter((b) => !q || `${b.player_name} ${b.type} ${b.reason} ${b.killer}`.toLowerCase().includes(q));
+      $("#backupsTbody").innerHTML = rows.length ? rows.map((b) => `
+        <tr>
+          <td class="mono">${esc(b.ist_time || "—")}</td>
+          <td><strong>${esc(b.player_name)}</strong></td>
+          <td><span class="cat-tag">${esc(b.type || "AUTO")}</span></td>
+          <td>${esc(b.reason || "—")}${b.killer ? ` · Killer: <strong>${esc(b.killer)}</strong>` : ""}</td>
+          <td class="mono">${b.item_count || 0}</td>
+          <td class="mono">${esc(b.world || "")} (${b.x ?? 0}, ${b.y ?? 0}, ${b.z ?? 0})</td>
+          <td>${b.restored ? `<span style="color:var(--mint);">Restored</span>` : `<span style="color:var(--dim);">Saved</span>`}</td>
+        </tr>`).join("") : `<tr><td colspan="7" style="color:var(--muted);">No backups found.</td></tr>`;
+    }
+
+    function renderHomesGrid() {
+      const homes = state.pp?.homes || [];
+      $("#homesCount").textContent = `${homes.length} tracked home(s)`;
+      $("#homesGrid").innerHTML = homes.length ? homes.map((h) => `
+        <div class="mini-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${esc(h.name || "home")}</strong>
+            <span class="cat-tag">${esc(h.world || "world")}</span>
+          </div>
+          <div style="color:var(--muted); font-size:12px; margin-top:4px;">Owner: ${esc(h.player_name || h.uuid)}</div>
+          <div class="mono" style="color:#d1fae5; margin:8px 0;">${h.x}, ${h.y}, ${h.z}</div>
+          <button class="btn btn-sm" style="width:100%;" onclick="navigator.clipboard.writeText('tp ${h.x} ${h.y} ${h.z}').then(()=>toast('Copied TP coords'))">Copy TP Coords</button>
+        </div>`).join("") : `<div style="color:var(--muted);">No homes currently tracked in pp_homes.</div>`;
+    }
+
+    function renderEventsTable() {
+      const rows = state.pp?.serverEvents || [];
+      $("#eventsTbody").innerHTML = rows.length ? rows.map((e) => `
+        <tr>
+          <td class="mono">${esc(e.ist_time || "—")}</td>
+          <td><span class="cat-tag">${esc(e.event_type || "EVENT")}</span></td>
+          <td class="mono">${fmtUptime(Math.floor((e.uptime_ms || 0) / 1000))}</td>
+          <td>${esc(e.details || "")}</td>
+        </tr>`).join("") : `<tr><td colspan="4" style="color:var(--muted);">No server events recorded.</td></tr>`;
+    }
+
+    // Console Logs & Commands
+    async function loadLogs() {
+      try {
+        const data = await api("/api/panel/logs?lines=220");
+        renderLogLines($("#fullConsole"), data.lines || []);
+      } catch (err) {
+        toast("Log fetch error: " + err.message, true);
+      }
+    }
+
+    async function sendCmd(cmd) {
+      const clean = String(cmd || "").trim().replace(/^\/+/, "");
+      if (!clean) return;
+      try {
+        await api("/api/panel/command", { method: "POST", body: JSON.stringify({ command: clean }) });
+        state.cmdHistory.unshift(clean);
+        state.cmdIdx = -1;
+        toast(`Sent: ${clean}`);
+        setTimeout(loadLogs, 900);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    $("#cmdForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = $("#cmdInput").value;
+      $("#cmdInput").value = "";
+      await sendCmd(val);
+    });
+    $("#cmdInput").addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" && state.cmdHistory.length) {
+        state.cmdIdx = Math.min(state.cmdHistory.length - 1, state.cmdIdx + 1);
+        $("#cmdInput").value = state.cmdHistory[state.cmdIdx];
+      } else if (e.key === "ArrowDown") {
+        state.cmdIdx = Math.max(-1, state.cmdIdx - 1);
+        $("#cmdInput").value = state.cmdIdx >= 0 ? state.cmdHistory[state.cmdIdx] : "";
+      }
+    });
+    $$(".chip[data-cmd]").forEach((c) => c.addEventListener("click", () => sendCmd(c.dataset.cmd)));
+
+    // Power Buttons
+    $$("[data-power]").forEach((btn) => btn.addEventListener("click", async () => {
+      const sig = btn.dataset.power;
+      if (sig === "stop" && !confirm("Stop PeakSMP Lifesteal right now?")) return;
+      if (sig === "restart" && !confirm("Restart PeakSMP Lifesteal?")) return;
+      try {
+        await api("/api/panel/power", { method: "POST", body: JSON.stringify({ signal: sig }) });
+        toast(`Power signal sent: ${sig.toUpperCase()}`);
+        setTimeout(loadOverview, 2000);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }));
+
+    // Quick Player Actions
+    window.quickPlayerCmd = async (player, action, value = "") => {
+      if ((action === "ban" || action === "deop") && !confirm(`${action.toUpperCase()} ${player}?`)) return;
+      try {
+        const res = await api("/api/panel/player-action", {
+          method: "POST",
+          body: JSON.stringify({ player, action, value }),
+        });
+        toast(`Executed: ${res.command}`);
+        setTimeout(loadOverview, 1500);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    $("#runPlayerActBtn").addEventListener("click", () => {
+      quickPlayerCmd($("#actPlayer").value.trim(), $("#actType").value, $("#actVal").value.trim());
+    });
+
+    // Store Orders
+    async function loadOrders() {
+      try {
+        const data = await api("/api/panel/orders");
+        state.orders = data.orders || [];
+        $("#ordersMeta").textContent = `${state.orders.length}/${data.maxOrders} stored · Test mode: ${data.testMode ? "ON" : "OFF"}`;
+        $("#ordersGrid").innerHTML = state.orders.length ? state.orders.map((o) => `
+          <div class="order-card ${esc(o.status)}">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong class="mono">${esc(o.orderId)}</strong>
+              <span class="cat-tag ${o.status === 'rejected' ? 'BAN' : o.status === 'pending' ? 'GIVE_CMD' : ''}">${esc(o.status.toUpperCase())}</span>
+            </div>
+            <div>
+              <div style="font-size:16px; font-weight:800;">${esc(o.username)}</div>
+              <div style="color:var(--mint); font-size:13px; font-weight:600;">${esc(o.itemLabel)} → ${esc(o.targetPreview)}</div>
+            </div>
+            <div style="font-size:12px; color:var(--muted); line-height:1.5;">
+              ${o.amount ? `Amount: <strong>${esc(o.amount)}</strong> · ` : ""}${o.utr ? `UTR: <span class="mono">${esc(o.utr)}</span><br>` : ""}
+              Payer: ${esc(o.payerName)} · Discord: ${esc(o.discord)}<br>
+              Time: ${fmtIsoIst(o.createdAt)}
+            </div>
+            ${o.shotCount > 0 ? `<div style="display:flex; gap:6px; flex-wrap:wrap;">${Array.from({length:o.shotCount}, (_,i)=>`<button class="btn btn-sm" onclick="openShot('${esc(o.orderId)}',${i})">View Proof #${i+1}</button>`).join("")}</div>` : ""}
+            ${o.status === "pending" ? `
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:auto;">
+                <button class="btn btn-primary btn-sm" onclick="handleOrder('${esc(o.orderId)}','approve')">✓ Approve</button>
+                <button class="btn btn-danger btn-sm" onclick="handleOrder('${esc(o.orderId)}','reject')">✕ Reject</button>
+              </div>` : ""}
+          </div>`).join("") : `<div style="color:var(--muted); font-size:13px;">No UPI orders received since last Render boot.</div>`;
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    window.handleOrder = async (id, action) => {
+      if (!confirm(`${action.toUpperCase()} order ${id}?`)) return;
+      try {
+        await api(`/api/panel/orders/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+        toast(`Order ${id} ${action}d!`);
+        loadOrders();
+        loadOverview();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+
+    window.openShot = (id, idx) => {
+      $("#shotTitle").textContent = `Order ${id} — Proof #${idx + 1}`;
+      $("#shotImg").src = `/admin/shot/${encodeURIComponent(id)}/${idx}?t=${Date.now()}`;
+      $("#shotModal").classList.add("open");
+    };
+    $("#closeShotBtn").addEventListener("click", () => $("#shotModal").classList.remove("open"));
+    $("#shotModal").addEventListener("click", (e) => { if (e.target === $("#shotModal")) $("#shotModal").classList.remove("open"); });
+
+    // Ranks & Security
+    function renderRanks() {
+      $("#ranksGrid").innerHTML = RANKS.map((r) => `
+        <div class="rank-card" style="border-color:${r.color}44;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:16px;"><span class="rank-dot" style="background:${r.color}; box-shadow:0 0 12px ${r.color};"></span>${r.name}</strong>
+            <span class="mono" style="color:${r.color}; font-weight:700;">${r.price}</span>
+          </div>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">LuckPerms group: <span class="mono">${r.id}</span> · weight ${r.w}</div>
+        </div>`).join("");
+    }
+
+    async function loadSecurity() {
+      try {
+        const data = await api("/api/panel/security");
+        $("#secMeta").textContent = `TOTP 2FA: ${data.totpEnabled ? "ENABLED" : "OFF (set ADMIN_TOTP_SECRET)"} · Active IP Locks: ${data.activeLocks}`;
+        $("#secTbody").innerHTML = (data.events || []).length ? data.events.map((e) => `
+          <tr>
+            <td class="mono">${esc(e.time)}</td>
+            <td><span class="cat-tag ${/fail|block/.test(e.type) ? 'BAN' : ''}">${esc(e.type)}</span></td>
+            <td class="mono">${esc(e.ip)}</td>
+            <td class="mono">${esc(e.detail)}</td>
+          </tr>`).join("") : `<tr><td colspan="4" style="color:var(--muted);">No security events yet.</td></tr>`;
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // Event Bindings
+    $("#copyIpBtn").addEventListener("click", () => {
+      navigator.clipboard.writeText("pksmp.lol:25579").then(() => toast("Copied pksmp.lol:25579"));
+    });
+    $("#refreshAllBtn").addEventListener("click", () => {
+      loadOverview();
+      if (state.tab === "peakpanel" || state.tab === "players") loadPeakPanel(true);
+      if (state.tab === "console") loadLogs();
+      if (state.tab === "orders") loadOrders();
+      if (state.tab === "security") loadSecurity();
+      toast("Refreshed");
+    });
+    $("#syncDbBtn").addEventListener("click", () => loadPeakPanel(true));
+    $("#ppForceBtn").addEventListener("click", () => loadPeakPanel(true));
+    $("#refreshLogsBtn").addEventListener("click", loadLogs);
+    $("#playerSearch").addEventListener("input", renderPlayersTable);
+    $("#auditSearch").addEventListener("input", renderAuditTable);
+    $("#auditCat").addEventListener("change", renderAuditTable);
+    $("#backupSearch").addEventListener("input", renderBackupsTable);
+
+    function startApp() {
+      moveNavPill();
+      renderRanks();
+      loadOverview();
+      loadPeakPanel(false);
+      clearInterval(state.pollTimer);
+      state.pollTimer = setInterval(() => {
+        loadOverview();
+        if (state.tab === "console") loadLogs();
+      }, 12000);
+    }
+
+    checkAuth();
+  </script>
+</body>
+</html>
