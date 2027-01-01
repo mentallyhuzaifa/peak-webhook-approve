@@ -21,7 +21,7 @@ import initSqlJs from "sql.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const VERSION = "4.0.0";
+const VERSION = "5.0.0";
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
@@ -824,6 +824,16 @@ app.post("/api/panel/player-action", requirePanelAuth, makeLimiter(30, 60 * 1000
     const r = RANK_MAP[String(value).toLowerCase()];
     if (!r) return res.status(400).json({ ok: false, error: "Invalid rank" });
     cmd = `lp user ${player} parent add ${r}`;
+  } else if (action === "whitelist-add") {
+    cmd = `whitelist add ${player}`;
+  } else if (action === "whitelist-remove") {
+    cmd = `whitelist remove ${player}`;
+  } else if (action === "gm") {
+    const mode = ["survival", "creative", "adventure", "spectator"].includes(String(value).toLowerCase())
+      ? String(value).toLowerCase() : "survival";
+    cmd = `gamemode ${mode} ${player}`;
+  } else if (action === "tp-spawn") {
+    cmd = `spawn ${player}`;
   } else {
     return res.status(400).json({ ok: false, error: "Unsupported action" });
   }
@@ -1126,6 +1136,110 @@ app.delete("/api/panel/allocations/:id", requirePanelAuth, async (req, res) => {
     }
     recordSecurityEvent("alloc_delete", getClientIp(req), `Deleted allocation #${id}`);
     res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================
+// A-to-Z Player Lists (Banned Players, Banned IPs, Whitelist, OPs, Usercache)
+// ============================================================
+async function readRemoteJson(remotePath, fallback = []) {
+  try {
+    const r = await pteroRequest(`/files/contents?file=${encodeURIComponent(remotePath)}`);
+    if (!r.ok) return fallback;
+    const text = await r.text();
+    const parsed = JSON.parse(text);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+app.get("/api/panel/lists", requirePanelAuth, async (_req, res) => {
+  try {
+    const [ops, bannedPlayers, bannedIps, whitelist, usercache, logInfo] = await Promise.all([
+      readRemoteJson("/ops.json", []),
+      readRemoteJson("/banned-players.json", []),
+      readRemoteJson("/banned-ips.json", []),
+      readRemoteJson("/whitelist.json", []),
+      readRemoteJson("/usercache.json", []),
+      fetchLatestLog(120),
+    ]);
+    res.json({
+      ok: true,
+      online: logInfo.onlineEstimate || [],
+      ops,
+      bannedPlayers,
+      bannedIps,
+      whitelist,
+      usercache: usercache.slice(0, 120),
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/ip-action", requirePanelAuth, makeLimiter(20, 60 * 1000), async (req, res) => {
+  const ip = String(req.body?.ip || "").trim();
+  const action = String(req.body?.action || "").toLowerCase();
+  if (!/^[0-9a-fA-F.:]{3,45}$/.test(ip)) {
+    return res.status(400).json({ ok: false, error: "Invalid IP address" });
+  }
+  const cmd = action === "unban" ? `pardon-ip ${ip}` : action === "ban" ? `ban-ip ${ip}` : "";
+  if (!cmd) return res.status(400).json({ ok: false, error: "Invalid IP action" });
+  try {
+    await sendConsoleCmd(cmd);
+    recordSecurityEvent("ip_action", getClientIp(req), `${action} -> ${ip}`);
+    res.json({ ok: true, command: cmd });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================
+// Server Backups (Pterodactyl Client API)
+// ============================================================
+app.get("/api/panel/server-backups", requirePanelAuth, async (_req, res) => {
+  try {
+    const r = await pteroRequest("/backups");
+    if (!r.ok) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Backups error (${r.status}): ${txt.slice(0, 160)}` });
+    }
+    const json = await r.json();
+    const backups = (json.data || []).map((b) => {
+      const a = b.attributes || {};
+      return {
+        uuid: a.uuid,
+        name: a.name,
+        bytes: a.bytes || 0,
+        isSuccessful: Boolean(a.is_successful),
+        isLocked: Boolean(a.is_locked),
+        createdAt: a.created_at || "",
+        completedAt: a.completed_at || "",
+      };
+    });
+    res.json({ ok: true, backups, limit: json.meta?.backup_count ?? null });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/panel/server-backups", requirePanelAuth, makeLimiter(5, 5 * 60 * 1000), async (req, res) => {
+  try {
+    const name = sanitizeText(req.body?.name || `PeakPanel-${new Date().toISOString().slice(0,16).replace("T","-")}`, 64);
+    const r = await pteroRequest("/backups", {
+      method: "POST",
+      body: JSON.stringify({ name, is_locked: false }),
+    });
+    if (!r.ok) {
+      const txt = await r.text().catch(() => "");
+      return res.status(r.status).json({ ok: false, error: `Create backup failed (${r.status}): ${txt.slice(0, 180)}` });
+    }
+    const json = await r.json().catch(() => ({}));
+    recordSecurityEvent("backup_create", getClientIp(req), name);
+    res.json({ ok: true, backup: json.attributes || null });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
