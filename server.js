@@ -21,7 +21,7 @@ import initSqlJs from "sql.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const VERSION = "8.0.0";
+const VERSION = "8.2.0";
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
@@ -640,8 +640,8 @@ const indexHtmlPath = path.join(__dirname, "public", "index.html");
 app.get("/manifest.json", (_req, res) => {
   res.setHeader("Content-Type", "application/manifest+json");
   res.json({
-    name: "PeakPanel Web OS",
-    short_name: "PeakPanel",
+    name: "PKSMP Panel",
+    short_name: "PKSMP Panel",
     description: "PeakSMP Lifesteal Owner Command Center",
     start_url: "/panel",
     scope: "/",
@@ -650,7 +650,7 @@ app.get("/manifest.json", (_req, res) => {
     background_color: "#040812",
     theme_color: "#0ea5e9",
     icons: [
-      { src: "/logo.png", sizes: "256x256", type: "image/png", purpose: "any maskable" }
+      { src: "/logo.png?v=81", sizes: "256x256", type: "image/png", purpose: "any maskable" }
     ]
   });
 });
@@ -670,8 +670,9 @@ app.get("/sw.js", (_req, res) => {
   res.setHeader("Content-Type", "application/javascript");
   res.setHeader("Cache-Control", "no-store");
   res.send(`
+// PKSMP Panel SW v8.1.0
 self.addEventListener("install", (e) => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || e.request.url.includes("/api/")) return;
   e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
