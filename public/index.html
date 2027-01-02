@@ -3040,5 +3040,208 @@
 
     checkAuth();
   </script>
+<!-- v9.0.0 — Player 360 Inspector Modal (self-contained) -->
+<style>
+  #p360-fab {
+    position: fixed; right: 16px; bottom: 82px; z-index: 9990;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    color: #fff; border: 1px solid rgba(255,255,255,.28);
+    border-radius: 999px; padding: 10px 15px; font-weight: 700; font-size: 13px;
+    box-shadow: 0 8px 26px rgba(14,165,233,.38); cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #p360-fab:active { transform: scale(.96); }
+  #p360-overlay {
+    position: fixed; inset: 0; z-index: 10000; display: none;
+    background: rgba(2, 6, 18, .72); backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px); padding: 14px; overflow-y: auto;
+    align-items: flex-start; justify-content: center;
+  }
+  #p360-overlay.open { display: flex; }
+  #p360-modal {
+    width: 100%; max-width: 720px; margin: 18px auto 40px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, .92), rgba(8, 13, 28, .96));
+    border: 1px solid rgba(56, 189, 248, .35); border-radius: 20px;
+    color: #f1f5f9; box-shadow: 0 24px 64px rgba(0,0,0,.6); overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  .p360-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 14px 16px; border-bottom: 1px solid rgba(148,163,184,.18);
+    background: rgba(14,165,233,.08);
+  }
+  .p360-title { font-size: 16px; font-weight: 800; letter-spacing: .2px; }
+  .p360-close {
+    background: rgba(255,255,255,.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,.15);
+    border-radius: 10px; padding: 6px 11px; font-weight: 700; cursor: pointer;
+  }
+  .p360-search {
+    display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid rgba(148,163,184,.12);
+  }
+  .p360-search input {
+    flex: 1; min-width: 0; background: rgba(2,6,23,.65); color: #f8fafc;
+    border: 1px solid rgba(56,189,248,.3); border-radius: 12px; padding: 10px 12px;
+    font-size: 14px; outline: none;
+  }
+  .p360-search button {
+    background: linear-gradient(135deg, #0ea5e9, #3b82f6); color: #fff; border: none;
+    border-radius: 12px; padding: 10px 16px; font-weight: 700; cursor: pointer;
+  }
+  .p360-body { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .p360-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .p360-badge {
+    font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid rgba(148,163,184,.25); background: rgba(30,41,59,.75);
+  }
+  .p360-badge.ok { border-color: rgba(52,211,153,.45); color: #6ee7b7; background: rgba(16,185,129,.12); }
+  .p360-badge.warn { border-color: rgba(251,191,36,.45); color: #fde68a; background: rgba(245,158,11,.12); }
+  .p360-badge.bad { border-color: rgba(248,113,113,.45); color: #fca5a5; background: rgba(239,68,68,.12); }
+  .p360-card {
+    background: rgba(15,23,42,.58); border: 1px solid rgba(148,163,184,.16);
+    border-radius: 14px; padding: 12px;
+  }
+  .p360-card h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .7px; color: #7dd3fc; }
+  .p360-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-size: 13px; }
+  .p360-kv b { display: block; font-size: 11px; color: #94a3b8; font-weight: 600; }
+  .p360-pre {
+    margin: 6px 0 0; max-height: 220px; overflow: auto; font-size: 11px; line-height: 1.45;
+    background: rgba(2,6,23,.75); padding: 9px; border-radius: 10px; color: #cbd5e1; white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .p360-err { color: #fca5a5; font-size: 13px; }
+  .p360-muted { color: #94a3b8; font-size: 12px; }
+</style>
+
+<button id="p360-fab" type="button" title="Open Player 360 Inspector">🔎 Player 360</button>
+<div id="p360-overlay" role="dialog" aria-modal="true" aria-label="Player 360 Inspector">
+  <div id="p360-modal">
+    <div class="p360-head">
+      <div class="p360-title">🔎 Player 360 Inspector <span class="p360-muted">v9.0.0</span></div>
+      <button type="button" class="p360-close" id="p360-close">✕</button>
+    </div>
+    <form class="p360-search" id="p360-form">
+      <input id="p360-input" type="text" placeholder="Enter player name or UUID..." autocomplete="off" />
+      <button type="submit">Inspect</button>
+    </form>
+    <div class="p360-body" id="p360-body">
+      <div class="p360-muted">Type any online or offline player name/UUID to inspect Essentials, homes, IP, timestamps, bans, OPs, and PeakPanel records.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const overlay = document.getElementById("p360-overlay");
+  const fab = document.getElementById("p360-fab");
+  const closeBtn = document.getElementById("p360-close");
+  const form = document.getElementById("p360-form");
+  const input = document.getElementById("p360-input");
+  const body = document.getElementById("p360-body");
+
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+  const fmtTs = (ms) => {
+    const n = Number(ms);
+    if (!Number.isFinite(n) || n <= 0) return "—";
+    try { return new Date(n).toLocaleString(); } catch { return String(ms); }
+  };
+  const fmtLoc = (loc) => {
+    if (!loc || !loc.world) return "—";
+    const x = Math.round(Number(loc.x || 0));
+    const y = Math.round(Number(loc.y || 0));
+    const z = Math.round(Number(loc.z || 0));
+    return `${loc.world} (${x}, ${y}, ${z})`;
+  };
+
+  async function inspectPlayer(q) {
+    const val = String(q || "").trim();
+    if (!val) return;
+    overlay.classList.add("open");
+    input.value = val;
+    body.innerHTML = `<div class="p360-muted">Loading Player 360 for <b>${esc(val)}</b>…</div>`;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+    const param = isUuid ? `uuid=${encodeURIComponent(val)}` : `name=${encodeURIComponent(val)}`;
+    try {
+      const r = await fetch(`/api/panel/player360?${param}`, { credentials: "same-origin" });
+      const data = await r.json();
+      if (!r.ok || !data.ok) {
+        body.innerHTML = `<div class="p360-err">Error: ${esc(data.error || r.statusText)}</div>`;
+        return;
+      }
+      const p = data.player || {};
+      const e = data.essentials || {};
+      const homes = Array.isArray(e.homes) ? e.homes : [];
+      const peakTables = data.peakpanel?.tables || {};
+      const peakKeys = Object.keys(peakTables);
+
+      const badges = [
+        `<span class="p360-badge ${p.isOnline ? "ok" : ""}">${p.isOnline ? "● Online" : "○ Offline"}</span>`,
+        p.isOp ? `<span class="p360-badge warn">OP Lv.${esc(p.opLevel ?? 4)}</span>` : `<span class="p360-badge">Not OP</span>`,
+        p.isBanned ? `<span class="p360-badge bad">Banned</span>` : `<span class="p360-badge ok">Not Banned</span>`,
+        p.isWhitelisted ? `<span class="p360-badge ok">Whitelisted</span>` : `<span class="p360-badge">Not Whitelisted</span>`,
+      ];
+      if (e.muted) badges.push(`<span class="p360-badge warn">Muted</span>`);
+      if (e.jailed) badges.push(`<span class="p360-badge bad">Jailed</span>`);
+      if (e.godmode) badges.push(`<span class="p360-badge warn">God</span>`);
+      if (e.flying) badges.push(`<span class="p360-badge warn">Fly</span>`);
+
+      const homesHtml = homes.length
+        ? homes.map((h) => `<div>• <b>${esc(h.name)}</b> — ${esc(fmtLoc(h))}</div>`).join("")
+        : `<div class="p360-muted">No Essentials homes found.</div>`;
+
+      const peakHtml = peakKeys.length
+        ? peakKeys.map((k) => `<div style="margin-top:6px;"><b>${esc(k)} (${peakTables[k].length})</b><pre class="p360-pre">${esc(JSON.stringify(peakTables[k].slice(0, 15), null, 2))}</pre></div>`).join("")
+        : `<div class="p360-muted">No matching rows found in PeakPanel DB cache.</div>`;
+
+      body.innerHTML = `
+        <div class="p360-card">
+          <h4>${esc(p.name)}</h4>
+          <div class="p360-badges" style="margin-bottom:10px;">${badges.join("")}</div>
+          <div class="p360-grid">
+            <div class="p360-kv"><b>UUID</b>${esc(p.uuid || "Not found")}</div>
+            <div class="p360-kv"><b>Ban Reason</b>${esc(p.banReason || "—")}</div>
+            <div class="p360-kv"><b>Ban Expires</b>${esc(p.banExpires || "—")}</div>
+            <div class="p360-kv"><b>Usercache Expires</b>${esc(p.usercacheExpires || "—")}</div>
+          </div>
+        </div>
+        <div class="p360-card">
+          <h4>Essentials Userdata ${data.essentialsFound ? "" : "(Not Found)"}</h4>
+          <div class="p360-grid">
+            <div class="p360-kv"><b>Balance</b>${e.money != null ? esc(e.money.toLocaleString()) : "—"}</div>
+            <div class="p360-kv"><b>Nickname</b>${esc(e.nickname || "—")}</div>
+            <div class="p360-kv"><b>Last Name</b>${esc(e.lastAccountName || "—")}</div>
+            <div class="p360-kv"><b>IP Address</b>${esc(e.ipAddress || "—")}</div>
+            <div class="p360-kv"><b>Last Login</b>${esc(fmtTs(e.timestamps?.login))}</div>
+            <div class="p360-kv"><b>Last Logout</b>${esc(fmtTs(e.timestamps?.logout))}</div>
+            <div class="p360-kv"><b>Last Teleport</b>${esc(fmtTs(e.timestamps?.lastteleport))}</div>
+            <div class="p360-kv"><b>Logout Location</b>${esc(fmtLoc(e.logoutLocation))}</div>
+            <div class="p360-kv"><b>Last Location</b>${esc(fmtLoc(e.lastLocation))}</div>
+          </div>
+        </div>
+        <div class="p360-card">
+          <h4>Homes (${homes.length})</h4>
+          <div style="font-size:13px;line-height:1.6;">${homesHtml}</div>
+        </div>
+        <div class="p360-card">
+          <h4>PeakPanel DB Matches (${esc(data.peakpanel?.totalMatches ?? 0)})</h4>
+          ${peakHtml}
+        </div>
+        <div class="p360-card">
+          <h4>Vaults &amp; Inventory Storage Notes</h4>
+          <div class="p360-muted">• <b>AxVaults (/pv):</b> ${esc(data.storageNotes?.axVaults?.note || "")}</div>
+          <div class="p360-muted" style="margin-top:4px;">• <b>Inventory / EnderChest:</b> ${esc(data.storageNotes?.playerdata?.note || "")}</div>
+        </div>
+      `;
+    } catch (err) {
+      body.innerHTML = `<div class="p360-err">Request failed: ${esc(err.message)}</div>`;
+    }
+  }
+
+  window.openPlayer360 = inspectPlayer;
+  fab.addEventListener("click", () => { overlay.classList.add("open"); input.focus(); });
+  closeBtn.addEventListener("click", () => overlay.classList.remove("open"));
+  overlay.addEventListener("click", (ev) => { if (ev.target === overlay) overlay.classList.remove("open"); });
+  form.addEventListener("submit", (ev) => { ev.preventDefault(); inspectPlayer(input.value); });
+})();
+</script>
 </body>
 </html>
