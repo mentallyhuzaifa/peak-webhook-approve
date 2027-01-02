@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>PKSMP Panel</title>
+  <title>PeakSMP</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/logo.png?v=81" />
-  <link rel="apple-touch-icon" href="/logo.png?v=81" />
+  <link rel="icon" type="image/svg+xml" href="/logo.png?v=90" />
+  <link rel="apple-touch-icon" href="/logo.png?v=90" />
   <meta name="theme-color" content="#0ea5e9" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="PKSMP Panel" />
+  <meta name="apple-mobile-web-app-title" content="PeakSMP" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -1045,9 +1045,9 @@
   <div id="loginOverlay">
     <form class="login-card" id="loginForm" autocomplete="off">
       <div class="login-brand">
-        <img src="/logo.png?v=81" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
+        <img src="/logo.png?v=90" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
         <div>
-          <h1>PKSMP Panel</h1>
+          <h1>PeakSMP</h1>
           <p>PeakSMP Lifesteal · Owner Command Center</p>
         </div>
       </div>
@@ -1070,10 +1070,10 @@
     <aside class="sidebar">
       <div class="sb-brand" style="justify-content:space-between;">
         <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-          <img src="/logo.png?v=81" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
+          <img src="/logo.png?v=90" alt="PeakSMP" class="brand-mark" style="object-fit:cover;padding:0;background:transparent;" />
           <div style="min-width:0;">
-            <div class="sb-title">PKSMP Panel</div>
-            <div class="sb-sub">v8.4 · Clean Pro</div>
+            <div class="sb-title">PeakSMP</div>
+            <div class="sb-sub">v9.0 · Player 360</div>
           </div>
         </div>
         <div class="quick-menu-bar">
@@ -1590,6 +1590,23 @@
     </div>
   </div>
 
+  <!-- Player 360° Inspector Modal -->
+  <div class="modal-bg" id="p360Modal">
+    <div class="modal-box" style="max-width:760px; max-height:90dvh; overflow-y:auto;">
+      <div class="card-title" style="position:sticky; top:0; background:rgba(6,13,28,0.92); backdrop-filter:blur(12px); padding:8px 0; z-index:2; border-bottom:1px solid var(--border); margin-bottom:12px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <img id="p360Avatar" src="/logo.png?v=90" style="width:38px;height:38px;border-radius:10px;border:1px solid rgba(56,189,248,0.4);" />
+          <div>
+            <h3 id="p360Name" style="font-size:17px;">Player</h3>
+            <div id="p360Badges" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:3px;"></div>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-danger" id="p360CloseBtn">✖ Close</button>
+      </div>
+      <div id="p360Body" style="font-size:12.5px; color:var(--text);">Loading player 360° data...</div>
+    </div>
+  </div>
+
   <div id="toastWrap"></div>
 
   <script>
@@ -1961,7 +1978,7 @@
       const rows = (state.pp?.players || []).filter((p) => !q || String(p.name || "").toLowerCase().includes(q));
       $("#playersTbody").innerHTML = rows.length ? rows.map((p) => `
         <tr>
-          <td><strong>${esc(p.name)}</strong></td>
+          <td><strong style="cursor:pointer;color:#7dd3fc;text-decoration:underline dotted;" onclick="openPlayer360('${esc(p.name)}')">${esc(p.name)}</strong></td>
           <td class="mono">${fmtPlaytime(p.playtime_ms)}</td>
           <td class="mono">${p.kills || 0} / ${p.deaths || 0}</td>
           <td class="mono">${Number(p.last_hearts || 0).toFixed(1)}</td>
@@ -2479,7 +2496,7 @@
       $("#onlineGrid").innerHTML = online.length ? online.map((p) => `
         <div class="mini-card" style="border-color:rgba(52,211,153,0.35);">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>● ${esc(p)}</strong><span class="cat-tag">ONLINE</span>
+            <strong style="cursor:pointer;color:#7dd3fc;text-decoration:underline dotted;" onclick="openPlayer360('${esc(p)}')">● ${esc(p)}</strong><span class="cat-tag">ONLINE</span>
           </div>
           <div class="mini-act-row">
             <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(p)}','heal')">Heal</button>
@@ -2493,7 +2510,7 @@
       $("#offlineGrid").innerHTML = offline.length ? offline.slice(0, 80).map((p) => `
         <div class="mini-card">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${esc(p)}</strong><span class="cat-tag" style="background:rgba(255,255,255,0.06);color:var(--muted);">OFFLINE</span>
+            <strong style="cursor:pointer;color:#7dd3fc;text-decoration:underline dotted;" onclick="openPlayer360('${esc(p)}')">${esc(p)}</strong><span class="cat-tag" style="background:rgba(255,255,255,0.06);color:var(--muted);">OFFLINE</span>
           </div>
           <div class="mini-act-row">
             <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(p)}','op')">OP</button>
@@ -2505,7 +2522,7 @@
       $("#opsGrid").innerHTML = ops.length ? ops.map((o) => `
         <div class="mini-card" style="border-color:rgba(245,158,11,0.32);">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${esc(o.name)}</strong><span class="cat-tag OP_SECURITY">LVL ${esc(o.level || 4)}</span>
+            <strong style="cursor:pointer;color:#7dd3fc;text-decoration:underline dotted;" onclick="openPlayer360('${esc(o.name)}')">${esc(o.name)}</strong><span class="cat-tag OP_SECURITY">LVL ${esc(o.level || 4)}</span>
           </div>
           <div class="mono" style="color:var(--dim);font-size:10.5px;margin:6px 0 9px;word-break:break-all;">${esc(o.uuid || "")}</div>
           <button class="btn btn-sm btn-danger" style="width:100%;" onclick="quickPlayerCmd('${esc(o.name)}','deop')">Remove OP</button>
@@ -2514,7 +2531,7 @@
       $("#bannedGrid").innerHTML = banned.length ? banned.map((b) => `
         <div class="mini-card" style="border-color:rgba(248,113,113,0.32);">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${esc(b.name)}</strong><span class="cat-tag BAN">BANNED</span>
+            <strong style="cursor:pointer;color:#fca5a5;text-decoration:underline dotted;" onclick="openPlayer360('${esc(b.name)}')">${esc(b.name)}</strong><span class="cat-tag BAN">BANNED</span>
           </div>
           <div style="font-size:11.5px;color:var(--muted);margin:6px 0;">
             Reason: ${esc(b.reason || "—")}<br>By: ${esc(b.source || "Server")}
@@ -2710,7 +2727,7 @@
     syncInstallUpdateUI();
 
     window.addEventListener("appinstalled", () => {
-      toast("PKSMP Panel installed!");
+      toast("PeakSMP installed!");
       const inst = $("#installAppBtn"), upd = $("#updateAppBtn");
       if (inst) inst.style.display = "none";
       if (upd) upd.style.display = "inline-flex";
@@ -2723,11 +2740,11 @@
         deferredInstallPrompt = null;
         return;
       }
-      alert("Install PKSMP Panel:\n• Samsung Internet: Menu (≡) → Add page to → App screen\n• Chrome: Menu (⋮) → Install app / Add to Home screen\n• iPhone/iPad: Share → Add to Home Screen");
+      alert("Install PeakSMP:\n• Samsung Internet: Menu (≡) → Add page to → App screen\n• Chrome: Menu (⋮) → Install app / Add to Home screen\n• iPhone/iPad: Share → Add to Home Screen");
     });
 
     async function forceUpdateApp() {
-      toast("Updating PKSMP Panel...");
+      toast("Updating PeakSMP...");
       try {
         if ("serviceWorker" in navigator) {
           const regs = await navigator.serviceWorker.getRegistrations();
@@ -2784,9 +2801,9 @@
       try {
         const reg = await navigator.serviceWorker?.getRegistration();
         if (reg && reg.showNotification) {
-          reg.showNotification(title, { body, icon: "/logo.png?v=81", badge: "/logo.png?v=81", vibrate: [180, 80, 180] });
+          reg.showNotification(title, { body, icon: "/logo.png?v=90", badge: "/logo.png?v=90", vibrate: [180, 80, 180] });
         } else {
-          new Notification(title, { body, icon: "/logo.png?v=81" });
+          new Notification(title, { body, icon: "/logo.png?v=90" });
         }
       } catch {}
     }
@@ -3038,210 +3055,116 @@
     $("#conFsBtn")?.addEventListener("click", () => { document.body.classList.add("con-fs-active"); setTimeout(() => { if (fc) fc.scrollTop = fc.scrollHeight; }, 60); });
     $("#conFsExitBtn")?.addEventListener("click", () => document.body.classList.remove("con-fs-active"));
 
+    // ============================================================
+    // Player 360° Inspector Modal Logic (12+ live sections!)
+    // ============================================================
+    $("#p360CloseBtn")?.addEventListener("click", () => $("#p360Modal").classList.remove("open"));
+    $("#p360Modal")?.addEventListener("click", (e) => { if (e.target === $("#p360Modal")) $("#p360Modal").classList.remove("open"); });
+
+    window.openPlayer360 = async (name) => {
+      if (!name) return;
+      $("#p360Name").textContent = name;
+      $("#p360Avatar").src = `https://mc-heads.net/avatar/${encodeURIComponent(name.replace(/^\./,""))}/64`;
+      $("#p360Badges").innerHTML = `<span class="cat-tag">LOADING...</span>`;
+      $("#p360Body").innerHTML = `<div style="color:var(--muted);padding:18px 0;">Fetching PeakPanel DB, Essentials homes, money, backups &amp; audit logs...</div>`;
+      $("#p360Modal").classList.add("open");
+
+      try {
+        const d = await api(`/api/panel/player/${encodeURIComponent(name)}`);
+        const s = d.stats || {};
+        const e = d.essentials || {};
+        const kd = (s.deaths || 0) > 0 ? ((s.kills || 0) / s.deaths).toFixed(2) : (s.kills || 0);
+
+        const badges = [];
+        badges.push(d.isOnline ? `<span class="cat-tag">● ONLINE</span>` : `<span class="cat-tag" style="background:rgba(255,255,255,0.08);color:var(--muted);">OFFLINE</span>`);
+        if (d.isOp) badges.push(`<span class="cat-tag OP_SECURITY">OP LVL ${d.opLevel}</span>`);
+        if (d.isBanned) badges.push(`<span class="cat-tag BAN">BANNED</span>`);
+        if (d.isWhitelisted) badges.push(`<span class="cat-tag">WHITELISTED</span>`);
+        if (e.muted) badges.push(`<span class="cat-tag GIVE_CMD">MUTED</span>`);
+        if (e.jailed) badges.push(`<span class="cat-tag BAN">JAILED</span>`);
+        if (e.godmode) badges.push(`<span class="cat-tag">GODMODE</span>`);
+        $("#p360Badges").innerHTML = badges.join("");
+
+        const homesHtml = (d.homes || []).length
+          ? d.homes.map((h) => `<div class="detail-row"><span><strong>${esc(h.name)}</strong> (${esc(h.source)}) · ${esc(h.world || "world")}</span><strong style="cursor:pointer;" onclick="navigator.clipboard.writeText('tp ${h.x} ${h.y} ${h.z}').then(()=>toast('Copied TP!'))">${h.x}, ${h.y}, ${h.z} 📋</strong></div>`).join("")
+          : `<div style="color:var(--muted);">No homes found for this player.</div>`;
+
+        const bkpHtml = (d.backups || []).length
+          ? d.backups.slice(0, 12).map((b) => `
+            <div class="detail-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+              <div style="display:flex;justify-content:space-between;width:100%;align-items:center;gap:6px;">
+                <strong>${esc(b.type || "AUTO")} · ${b.item_count || 0} items</strong>
+                <span class="mono" style="font-size:10px;color:var(--muted);">${esc(b.ist_time || "")}</span>
+              </div>
+              <div style="font-size:11px;color:var(--muted);">${esc(b.reason || "—")}${b.killer ? ` · Killer: ${esc(b.killer)}` : ""} · ${esc(b.world || "")} (${b.x ?? 0}, ${b.y ?? 0}, ${b.z ?? 0}) ${b.restored ? "· ✅ Restored" : ""}</div>
+              <button class="btn btn-sm" onclick="navigator.clipboard.writeText('pp restore ${esc(d.name)} ${b.id}').then(()=>toast('Copied /pp restore!'))">📋 Copy /pp restore ${b.id}</button>
+            </div>`).join("")
+          : `<div style="color:var(--muted);">No /pp backups recorded yet.</div>`;
+
+        const auditHtml = (d.audit || []).length
+          ? d.audit.slice(0, 12).map((a) => `<div class="detail-row" style="flex-direction:column;align-items:flex-start;gap:2px;"><div><span class="cat-tag ${esc(a.category)}">${esc(a.category)}</span> <span class="mono" style="font-size:10px;color:var(--dim);">${esc(a.ist_time || "")}</span></div><div style="font-size:11.5px;color:var(--muted);">${esc(a.details || a.target || "")}</div></div>`).join("")
+          : `<div style="color:var(--muted);">No PeakPanel audit entries for this player.</div>`;
+
+        $("#p360Body").innerHTML = `
+          <div class="btn-grid-4" style="margin-bottom:12px;">
+            <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(d.name)}','heal')">❤️ Heal</button>
+            <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(d.name)}','tp-spawn')">🏠 Spawn</button>
+            <button class="btn btn-sm" onclick="quickPlayerCmd('${esc(d.name)}','${d.isOp ? "deop" : "op"}')">${d.isOp ? "⬇ Deop" : "👑 OP"}</button>
+            <button class="btn btn-sm ${d.isBanned ? "btn-primary" : "btn-danger"}" onclick="quickPlayerCmd('${esc(d.name)}','${d.isBanned ? "unban" : "ban"}')">${d.isBanned ? "✅ Unban" : "🔨 Ban"}</button>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div style="font-size:11px;font-weight:800;color:var(--mint);margin-bottom:6px;text-transform:uppercase;">Live Stats &amp; Economy</div>
+            <div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;">
+              <div class="kpi" style="padding:9px;"><div class="kpi-label">Money</div><div class="kpi-val" style="font-size:16px;">${e.money ? "₹" + esc(e.money) : "—"}</div></div>
+              <div class="kpi" style="padding:9px;"><div class="kpi-label">Playtime</div><div class="kpi-val" style="font-size:16px;">${fmtPlaytime(s.playtime_ms)}</div></div>
+              <div class="kpi" style="padding:9px;"><div class="kpi-label">K / D (${kd})</div><div class="kpi-val" style="font-size:16px;">${s.kills || 0}/${s.deaths || 0}</div></div>
+              <div class="kpi" style="padding:9px;"><div class="kpi-label">Hearts</div><div class="kpi-val" style="font-size:16px;">${Number(s.last_hearts || 0).toFixed(1)}</div></div>
+              <div class="kpi" style="padding:9px;"><div class="kpi-label">XP Level</div><div class="kpi-val" style="font-size:16px;">${s.last_xp || 0}</div></div>
+              <div class="kpi" style="padding:9px;"><div class="kpi-label">Blocks</div><div class="kpi-val" style="font-size:16px;">${s.blocks_mined || 0}</div></div>
+            </div>
+          </div>
+
+          <div class="detail-list" style="margin-bottom:12px;">
+            <div class="detail-row"><span>UUID</span><strong style="cursor:pointer;" onclick="navigator.clipboard.writeText('${esc(d.uuid)}').then(()=>toast('UUID copied!'))">${esc(d.uuid || "—")} 📋</strong></div>
+            <div class="detail-row"><span>Last IP</span><strong style="cursor:pointer;" onclick="navigator.clipboard.writeText('${esc(e.ipAddress || s.last_ip || "")}').then(()=>toast('IP copied!'))">${esc(e.ipAddress || s.last_ip || "—")} 📋</strong></div>
+            <div class="detail-row"><span>Last Location</span><strong>${esc(s.last_world || e.lastLocation?.world || "—")} (${s.last_x ?? e.lastLocation?.x ?? 0}, ${s.last_y ?? e.lastLocation?.y ?? 0}, ${s.last_z ?? e.lastLocation?.z ?? 0})</strong></div>
+            <div class="detail-row"><span>First Join</span><strong>${fmtIsoIst(s.first_join)}</strong></div>
+            <div class="detail-row"><span>Last Join</span><strong>${fmtIsoIst(s.last_join)}</strong></div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div style="font-size:11px;font-weight:800;color:var(--mint);margin-bottom:6px;text-transform:uppercase;">🎒 Live Inv / Enderchest / Vaults (/pv)</div>
+            <div class="btn-grid-4">
+              <button class="btn btn-sm" onclick="navigator.clipboard.writeText('invsee ${esc(d.name)}').then(()=>toast('Copied /invsee'))">InvSee</button>
+              <button class="btn btn-sm" onclick="navigator.clipboard.writeText('ec ${esc(d.name)}').then(()=>toast('Copied /ec'))">Enderchest</button>
+              <button class="btn btn-sm" onclick="navigator.clipboard.writeText('axvaults view ${esc(d.name)}').then(()=>toast('Copied /axvaults view'))">Vaults /pv</button>
+              <button class="btn btn-sm" onclick="sendCmd('pp backup ${esc(d.name)}')">+ /pp Backup</button>
+            </div>
+            <div style="font-size:10.5px;color:var(--dim);margin-top:5px;">${esc(d.vaultNote || "")}</div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div style="font-size:11px;font-weight:800;color:var(--mint);margin-bottom:6px;text-transform:uppercase;">🏠 Homes &amp; Bases (${(d.homes || []).length})</div>
+            <div class="detail-list">${homesHtml}</div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div style="font-size:11px;font-weight:800;color:var(--mint);margin-bottom:6px;text-transform:uppercase;">💾 /pp Backups (${(d.backups || []).length})</div>
+            <div class="detail-list">${bkpHtml}</div>
+          </div>
+
+          <div>
+            <div style="font-size:11px;font-weight:800;color:var(--mint);margin-bottom:6px;text-transform:uppercase;">🛡️ Audit History (${(d.audit || []).length})</div>
+            <div class="detail-list">${auditHtml}</div>
+          </div>
+        `;
+      } catch (err) {
+        $("#p360Body").innerHTML = `<div style="color:#fca5a5;">${esc(err.message)}</div>`;
+      }
+    };
+
     checkAuth();
   </script>
-<!-- v9.0.0 — Player 360 Inspector Modal (self-contained) -->
-<style>
-  #p360-fab {
-    position: fixed; right: 16px; bottom: 82px; z-index: 9990;
-    background: linear-gradient(135deg, #0ea5e9, #2563eb);
-    color: #fff; border: 1px solid rgba(255,255,255,.28);
-    border-radius: 999px; padding: 10px 15px; font-weight: 700; font-size: 13px;
-    box-shadow: 0 8px 26px rgba(14,165,233,.38); cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  #p360-fab:active { transform: scale(.96); }
-  #p360-overlay {
-    position: fixed; inset: 0; z-index: 10000; display: none;
-    background: rgba(2, 6, 18, .72); backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px); padding: 14px; overflow-y: auto;
-    align-items: flex-start; justify-content: center;
-  }
-  #p360-overlay.open { display: flex; }
-  #p360-modal {
-    width: 100%; max-width: 720px; margin: 18px auto 40px;
-    background: linear-gradient(180deg, rgba(15, 23, 42, .92), rgba(8, 13, 28, .96));
-    border: 1px solid rgba(56, 189, 248, .35); border-radius: 20px;
-    color: #f1f5f9; box-shadow: 0 24px 64px rgba(0,0,0,.6); overflow: hidden;
-    font-family: system-ui, -apple-system, sans-serif;
-  }
-  .p360-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 14px 16px; border-bottom: 1px solid rgba(148,163,184,.18);
-    background: rgba(14,165,233,.08);
-  }
-  .p360-title { font-size: 16px; font-weight: 800; letter-spacing: .2px; }
-  .p360-close {
-    background: rgba(255,255,255,.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,.15);
-    border-radius: 10px; padding: 6px 11px; font-weight: 700; cursor: pointer;
-  }
-  .p360-search {
-    display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid rgba(148,163,184,.12);
-  }
-  .p360-search input {
-    flex: 1; min-width: 0; background: rgba(2,6,23,.65); color: #f8fafc;
-    border: 1px solid rgba(56,189,248,.3); border-radius: 12px; padding: 10px 12px;
-    font-size: 14px; outline: none;
-  }
-  .p360-search button {
-    background: linear-gradient(135deg, #0ea5e9, #3b82f6); color: #fff; border: none;
-    border-radius: 12px; padding: 10px 16px; font-weight: 700; cursor: pointer;
-  }
-  .p360-body { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 12px; }
-  .p360-badges { display: flex; flex-wrap: wrap; gap: 6px; }
-  .p360-badge {
-    font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
-    border: 1px solid rgba(148,163,184,.25); background: rgba(30,41,59,.75);
-  }
-  .p360-badge.ok { border-color: rgba(52,211,153,.45); color: #6ee7b7; background: rgba(16,185,129,.12); }
-  .p360-badge.warn { border-color: rgba(251,191,36,.45); color: #fde68a; background: rgba(245,158,11,.12); }
-  .p360-badge.bad { border-color: rgba(248,113,113,.45); color: #fca5a5; background: rgba(239,68,68,.12); }
-  .p360-card {
-    background: rgba(15,23,42,.58); border: 1px solid rgba(148,163,184,.16);
-    border-radius: 14px; padding: 12px;
-  }
-  .p360-card h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .7px; color: #7dd3fc; }
-  .p360-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-size: 13px; }
-  .p360-kv b { display: block; font-size: 11px; color: #94a3b8; font-weight: 600; }
-  .p360-pre {
-    margin: 6px 0 0; max-height: 220px; overflow: auto; font-size: 11px; line-height: 1.45;
-    background: rgba(2,6,23,.75); padding: 9px; border-radius: 10px; color: #cbd5e1; white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .p360-err { color: #fca5a5; font-size: 13px; }
-  .p360-muted { color: #94a3b8; font-size: 12px; }
-</style>
-
-<button id="p360-fab" type="button" title="Open Player 360 Inspector">🔎 Player 360</button>
-<div id="p360-overlay" role="dialog" aria-modal="true" aria-label="Player 360 Inspector">
-  <div id="p360-modal">
-    <div class="p360-head">
-      <div class="p360-title">🔎 Player 360 Inspector <span class="p360-muted">v9.0.0</span></div>
-      <button type="button" class="p360-close" id="p360-close">✕</button>
-    </div>
-    <form class="p360-search" id="p360-form">
-      <input id="p360-input" type="text" placeholder="Enter player name or UUID..." autocomplete="off" />
-      <button type="submit">Inspect</button>
-    </form>
-    <div class="p360-body" id="p360-body">
-      <div class="p360-muted">Type any online or offline player name/UUID to inspect Essentials, homes, IP, timestamps, bans, OPs, and PeakPanel records.</div>
-    </div>
-  </div>
-</div>
-
-<script>
-(() => {
-  const overlay = document.getElementById("p360-overlay");
-  const fab = document.getElementById("p360-fab");
-  const closeBtn = document.getElementById("p360-close");
-  const form = document.getElementById("p360-form");
-  const input = document.getElementById("p360-input");
-  const body = document.getElementById("p360-body");
-
-  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
-  const fmtTs = (ms) => {
-    const n = Number(ms);
-    if (!Number.isFinite(n) || n <= 0) return "—";
-    try { return new Date(n).toLocaleString(); } catch { return String(ms); }
-  };
-  const fmtLoc = (loc) => {
-    if (!loc || !loc.world) return "—";
-    const x = Math.round(Number(loc.x || 0));
-    const y = Math.round(Number(loc.y || 0));
-    const z = Math.round(Number(loc.z || 0));
-    return `${loc.world} (${x}, ${y}, ${z})`;
-  };
-
-  async function inspectPlayer(q) {
-    const val = String(q || "").trim();
-    if (!val) return;
-    overlay.classList.add("open");
-    input.value = val;
-    body.innerHTML = `<div class="p360-muted">Loading Player 360 for <b>${esc(val)}</b>…</div>`;
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
-    const param = isUuid ? `uuid=${encodeURIComponent(val)}` : `name=${encodeURIComponent(val)}`;
-    try {
-      const r = await fetch(`/api/panel/player360?${param}`, { credentials: "same-origin" });
-      const data = await r.json();
-      if (!r.ok || !data.ok) {
-        body.innerHTML = `<div class="p360-err">Error: ${esc(data.error || r.statusText)}</div>`;
-        return;
-      }
-      const p = data.player || {};
-      const e = data.essentials || {};
-      const homes = Array.isArray(e.homes) ? e.homes : [];
-      const peakTables = data.peakpanel?.tables || {};
-      const peakKeys = Object.keys(peakTables);
-
-      const badges = [
-        `<span class="p360-badge ${p.isOnline ? "ok" : ""}">${p.isOnline ? "● Online" : "○ Offline"}</span>`,
-        p.isOp ? `<span class="p360-badge warn">OP Lv.${esc(p.opLevel ?? 4)}</span>` : `<span class="p360-badge">Not OP</span>`,
-        p.isBanned ? `<span class="p360-badge bad">Banned</span>` : `<span class="p360-badge ok">Not Banned</span>`,
-        p.isWhitelisted ? `<span class="p360-badge ok">Whitelisted</span>` : `<span class="p360-badge">Not Whitelisted</span>`,
-      ];
-      if (e.muted) badges.push(`<span class="p360-badge warn">Muted</span>`);
-      if (e.jailed) badges.push(`<span class="p360-badge bad">Jailed</span>`);
-      if (e.godmode) badges.push(`<span class="p360-badge warn">God</span>`);
-      if (e.flying) badges.push(`<span class="p360-badge warn">Fly</span>`);
-
-      const homesHtml = homes.length
-        ? homes.map((h) => `<div>• <b>${esc(h.name)}</b> — ${esc(fmtLoc(h))}</div>`).join("")
-        : `<div class="p360-muted">No Essentials homes found.</div>`;
-
-      const peakHtml = peakKeys.length
-        ? peakKeys.map((k) => `<div style="margin-top:6px;"><b>${esc(k)} (${peakTables[k].length})</b><pre class="p360-pre">${esc(JSON.stringify(peakTables[k].slice(0, 15), null, 2))}</pre></div>`).join("")
-        : `<div class="p360-muted">No matching rows found in PeakPanel DB cache.</div>`;
-
-      body.innerHTML = `
-        <div class="p360-card">
-          <h4>${esc(p.name)}</h4>
-          <div class="p360-badges" style="margin-bottom:10px;">${badges.join("")}</div>
-          <div class="p360-grid">
-            <div class="p360-kv"><b>UUID</b>${esc(p.uuid || "Not found")}</div>
-            <div class="p360-kv"><b>Ban Reason</b>${esc(p.banReason || "—")}</div>
-            <div class="p360-kv"><b>Ban Expires</b>${esc(p.banExpires || "—")}</div>
-            <div class="p360-kv"><b>Usercache Expires</b>${esc(p.usercacheExpires || "—")}</div>
-          </div>
-        </div>
-        <div class="p360-card">
-          <h4>Essentials Userdata ${data.essentialsFound ? "" : "(Not Found)"}</h4>
-          <div class="p360-grid">
-            <div class="p360-kv"><b>Balance</b>${e.money != null ? esc(e.money.toLocaleString()) : "—"}</div>
-            <div class="p360-kv"><b>Nickname</b>${esc(e.nickname || "—")}</div>
-            <div class="p360-kv"><b>Last Name</b>${esc(e.lastAccountName || "—")}</div>
-            <div class="p360-kv"><b>IP Address</b>${esc(e.ipAddress || "—")}</div>
-            <div class="p360-kv"><b>Last Login</b>${esc(fmtTs(e.timestamps?.login))}</div>
-            <div class="p360-kv"><b>Last Logout</b>${esc(fmtTs(e.timestamps?.logout))}</div>
-            <div class="p360-kv"><b>Last Teleport</b>${esc(fmtTs(e.timestamps?.lastteleport))}</div>
-            <div class="p360-kv"><b>Logout Location</b>${esc(fmtLoc(e.logoutLocation))}</div>
-            <div class="p360-kv"><b>Last Location</b>${esc(fmtLoc(e.lastLocation))}</div>
-          </div>
-        </div>
-        <div class="p360-card">
-          <h4>Homes (${homes.length})</h4>
-          <div style="font-size:13px;line-height:1.6;">${homesHtml}</div>
-        </div>
-        <div class="p360-card">
-          <h4>PeakPanel DB Matches (${esc(data.peakpanel?.totalMatches ?? 0)})</h4>
-          ${peakHtml}
-        </div>
-        <div class="p360-card">
-          <h4>Vaults &amp; Inventory Storage Notes</h4>
-          <div class="p360-muted">• <b>AxVaults (/pv):</b> ${esc(data.storageNotes?.axVaults?.note || "")}</div>
-          <div class="p360-muted" style="margin-top:4px;">• <b>Inventory / EnderChest:</b> ${esc(data.storageNotes?.playerdata?.note || "")}</div>
-        </div>
-      `;
-    } catch (err) {
-      body.innerHTML = `<div class="p360-err">Request failed: ${esc(err.message)}</div>`;
-    }
-  }
-
-  window.openPlayer360 = inspectPlayer;
-  fab.addEventListener("click", () => { overlay.classList.add("open"); input.focus(); });
-  closeBtn.addEventListener("click", () => overlay.classList.remove("open"));
-  overlay.addEventListener("click", (ev) => { if (ev.target === overlay) overlay.classList.remove("open"); });
-  form.addEventListener("submit", (ev) => { ev.preventDefault(); inspectPlayer(input.value); });
-})();
-</script>
 </body>
 </html>
