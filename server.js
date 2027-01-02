@@ -650,12 +650,13 @@ app.get("/manifest.json", (_req, res) => {
     background_color: "#040812",
     theme_color: "#0ea5e9",
     icons: [
-      { src: "/logo.png?v=90", sizes: "256x256", type: "image/png", purpose: "any maskable" }
+      { src: "/logo.png?v=90", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/logo.png?v=90", sizes: "512x512", type: "image/png", purpose: "maskable" }
     ]
   });
 });
 
-app.get("/logo.png?v=90", (_req, res) => {
+app.get("/logo.png", (_req, res) => {
   res.setHeader("Cache-Control", "public, max-age=86400");
   res.sendFile(path.join(__dirname, "public", "logo.png"));
 });
