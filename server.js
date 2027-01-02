@@ -640,8 +640,8 @@ const indexHtmlPath = path.join(__dirname, "public", "index.html");
 app.get("/manifest.json", (_req, res) => {
   res.setHeader("Content-Type", "application/manifest+json");
   res.json({
-    name: "PKSMP Panel",
-    short_name: "PKSMP Panel",
+    name: "PeakSMP",
+    short_name: "PeakSMP",
     description: "PeakSMP Lifesteal Owner Command Center",
     start_url: "/panel",
     scope: "/",
@@ -650,12 +650,12 @@ app.get("/manifest.json", (_req, res) => {
     background_color: "#040812",
     theme_color: "#0ea5e9",
     icons: [
-      { src: "/logo.png?v=81", sizes: "256x256", type: "image/png", purpose: "any maskable" }
+      { src: "/logo.png?v=90", sizes: "256x256", type: "image/png", purpose: "any maskable" }
     ]
   });
 });
 
-app.get("/logo.png", (_req, res) => {
+app.get("/logo.png?v=90", (_req, res) => {
   res.setHeader("Cache-Control", "public, max-age=86400");
   res.sendFile(path.join(__dirname, "public", "logo.png"));
 });
@@ -670,7 +670,7 @@ app.get("/sw.js", (_req, res) => {
   res.setHeader("Content-Type", "application/javascript");
   res.setHeader("Cache-Control", "no-store");
   res.send(`
-// PKSMP Panel SW v8.1.0
+// PeakSMP SW v8.1.0
 self.addEventListener("install", (e) => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
@@ -1237,6 +1237,156 @@ app.get("/api/panel/lists", requirePanelAuth, async (_req, res) => {
   }
 });
 
+// ============================================================
+// Player 360° Inspector API (PeakPanel DB + Essentials userdata + Lists)
+// ============================================================
+function parseEssentialsYml(yml) {
+  const out = {
+    money: null,
+    nickname: "",
+    ipAddress: "",
+    lastAccountName: "",
+    muted: false,
+    jailed: false,
+    godmode: false,
+    lastLocation: null,
+    logoutLocation: null,
+    homes: [],
+  };
+  if (!yml) return out;
+  const lines = yml.split(/\r?\n/);
+  let section = "";
+  let sub = "";
+  let curObj = null;
+
+  const flushSub = () => {
+    if (!curObj) return;
+    if (section === "lastlocation") out.lastLocation = curObj;
+    else if (section === "logoutlocation") out.logoutLocation = curObj;
+    else if (section === "homes" && sub) out.homes.push({ name: sub, ...curObj });
+    curObj = null;
+  };
+
+  for (const raw of lines) {
+    if (!raw.trim() || raw.trim().startsWith("#")) continue;
+    const indent = raw.search(/\S/);
+    const trimmed = raw.trim();
+
+    if (indent === 0) {
+      flushSub();
+      sub = "";
+      const m = trimmed.match(/^([a-zA-Z0-9_-]+):\s*(.*)$/);
+      if (!m) continue;
+      const k = m[1].toLowerCase();
+      const v = m[2].replace(/^['"]|['"]$/g, "").trim();
+      if (k === "homes" || k === "lastlocation" || k === "logoutlocation") {
+        section = k;
+        if (k !== "homes") curObj = {};
+      } else {
+        section = "";
+        if (k === "money") out.money = v;
+        else if (k === "nickname") out.nickname = v;
+        else if (k === "ip-address") out.ipAddress = v;
+        else if (k === "last-account-name") out.lastAccountName = v;
+        else if (k === "muted") out.muted = v === "true";
+        else if (k === "jailed") out.jailed = v === "true";
+        else if (k === "godmode") out.godmode = v === "true";
+      }
+    } else if (section === "homes" && indent === 2 && trimmed.endsWith(":")) {
+      flushSub();
+      sub = trimmed.slice(0, -1).replace(/^['"]|['"]$/g, "");
+      curObj = {};
+    } else if (curObj && trimmed.includes(":")) {
+      const idx = trimmed.indexOf(":");
+      const k = trimmed.slice(0, idx).trim();
+      const v = trimmed.slice(idx + 1).replace(/^['"]|['"]$/g, "").trim();
+      if (["world-name", "world", "x", "y", "z"].includes(k)) {
+        curObj[k === "world-name" ? "world" : k] = (k === "x" || k === "y" || k === "z") ? Number(Number(v).toFixed(1)) : v;
+      }
+    }
+  }
+  flushSub();
+  return out;
+}
+
+app.get("/api/panel/player/:name", requirePanelAuth, async (req, res) => {
+  try {
+    const rawName = String(req.params.name || "").trim();
+    if (!rawName || rawName.length > 24) {
+      return res.status(400).json({ ok: false, error: "Invalid player name" });
+    }
+    const lower = rawName.toLowerCase();
+
+    const [ppData, ops, bannedPlayers, whitelist, usercache, logInfo] = await Promise.all([
+      fetchPeakPanelDb(false),
+      readRemoteJson("/ops.json", []),
+      readRemoteJson("/banned-players.json", []),
+      readRemoteJson("/whitelist.json", []),
+      readRemoteJson("/usercache.json", []),
+      fetchLatestLog(120),
+    ]);
+
+    const player = (ppData.players || []).find((p) => String(p.name || "").toLowerCase() === lower) || null;
+    const uc = (usercache || []).find((u) => String(u.name || "").toLowerCase() === lower) || null;
+    const uuid = player?.uuid || uc?.uuid || ops.find((o) => String(o.name || "").toLowerCase() === lower)?.uuid || "";
+
+    const backups = (ppData.backups || [])
+      .filter((b) => String(b.player_name || "").toLowerCase() === lower || (uuid && b.uuid === uuid))
+      .slice(0, 40);
+    const ppHomes = (ppData.homes || [])
+      .filter((h) => (uuid && h.uuid === uuid) || String(h.player_name || "").toLowerCase() === lower);
+    const audit = (ppData.audit || [])
+      .filter((a) => String(a.actor_name || "").toLowerCase() === lower || String(a.target || "").toLowerCase() === lower)
+      .slice(0, 40);
+
+    // Fetch Essentials userdata YAML if we have UUID
+    let essentials = null;
+    if (uuid) {
+      try {
+        const er = await pteroRequest(`/files/contents?file=${encodeURIComponent(`/plugins/Essentials/userdata/${uuid}.yml`)}`);
+        if (er.ok) {
+          essentials = parseEssentialsYml(await er.text());
+        }
+      } catch {}
+    }
+
+    const isOnline = (logInfo.onlineEstimate || []).some((n) => String(n).toLowerCase() === lower);
+    const opEntry = ops.find((o) => String(o.name || "").toLowerCase() === lower) || null;
+    const banEntry = bannedPlayers.find((b) => String(b.name || "").toLowerCase() === lower) || null;
+    const isWhitelisted = whitelist.some((w) => String(w.name || "").toLowerCase() === lower);
+
+    // Merge homes (Essentials + PeakPanel)
+    const allHomes = [...ppHomes.map((h) => ({ source: "PeakPanel", name: h.name, world: h.world, x: h.x, y: h.y, z: h.z }))];
+    if (essentials?.homes?.length) {
+      for (const h of essentials.homes) {
+        if (!allHomes.some((x) => x.name === h.name)) {
+          allHomes.push({ source: "Essentials", ...h });
+        }
+      }
+    }
+
+    res.json({
+      ok: true,
+      name: player?.name || uc?.name || opEntry?.name || banEntry?.name || rawName,
+      uuid,
+      isOnline,
+      isOp: Boolean(opEntry),
+      opLevel: opEntry?.level || 0,
+      isBanned: Boolean(banEntry),
+      banInfo: banEntry,
+      isWhitelisted,
+      stats: player,
+      essentials,
+      homes: allHomes,
+      backups,
+      audit,
+      vaultNote: "AxVaults (data.mv.db) H2 binary format — use 1-click /pv or /invsee button inside game.",
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.post("/api/panel/ip-action", requirePanelAuth, makeLimiter(20, 60 * 1000), async (req, res) => {
   const ip = String(req.body?.ip || "").trim();
   const action = String(req.body?.action || "").toLowerCase();
@@ -1651,187 +1801,6 @@ app.get("/api/action", makeLimiter(30, 10 * 60 * 1000), async (req, res) => {
     return res.send(htmlPage("Delivered!", "#22c55e", "Rank Delivered ✅", `<b>${escHtml(result.playerName)}</b> (aur <b>.${escHtml(result.playerName.replace(/^\.+/, ""))}</b>) ko <b>${escHtml(result.targetRank)}</b> rank turant de di gayi hai!`));
   } catch (err) {
     return res.status(500).send(htmlPage("Error", "#f97316", "Delivery Failed", escHtml(err.message)));
-  }
-});
-// ============================================================
-// v9.0.0 — Player 360 Inspector API
-// ============================================================
-function parseSimpleYamlSection(text, sectionName) {
-  const out = {};
-  const lines = String(text || "").split(/\r?\n/);
-  let inSec = false;
-  for (const line of lines) {
-    if (!inSec) {
-      if (line.trim() === `${sectionName}:` && !/^\s/.test(line)) inSec = true;
-      continue;
-    }
-    if (line.trim() === "" || line.trim().startsWith("#")) continue;
-    if (!/^\s+/.test(line)) break;
-    const m = line.match(/^\s+([a-zA-Z0-9_-]+):\s*(.*)$/);
-    if (m) out[m[1]] = m[2].replace(/^['"]|['"]$/g, "").trim();
-  }
-  return out;
-}
-
-function parseEssentialsHomes(text) {
-  const homes = [];
-  const lines = String(text || "").split(/\r?\n/);
-  let inHomes = false;
-  let current = null;
-  for (const line of lines) {
-    if (!inHomes) {
-      if (line.trim() === "homes:" && !/^\s/.test(line)) inHomes = true;
-      continue;
-    }
-    if (line.trim() === "" || line.trim().startsWith("#")) continue;
-    if (!/^\s+/.test(line)) break;
-    const indent = (line.match(/^(\s+)/) || ["", ""])[1].length;
-    const mHome = line.match(/^\s{2}([a-zA-Z0-9_.-]+):\s*$/);
-    if (indent === 2 && mHome) {
-      current = { name: mHome[1] };
-      homes.push(current);
-      continue;
-    }
-    const mField = line.match(/^\s{4,}([a-zA-Z0-9_-]+):\s*(.*)$/);
-    if (current && mField) {
-      current[mField[1]] = mField[2].replace(/^['"]|['"]$/g, "").trim();
-    }
-  }
-  return homes;
-}
-
-function parseEssentialsUserdata(text) {
-  const lines = String(text || "").split(/\r?\n/);
-  const top = {};
-  for (const line of lines) {
-    if (/^\s/.test(line) || line.trim().startsWith("#") || !line.includes(":")) continue;
-    const m = line.match(/^([a-zA-Z0-9_-]+):\s*(.+)$/);
-    if (m) top[m[1]] = m[2].replace(/^['"]|['"]$/g, "").trim();
-  }
-  return {
-    lastAccountName: top["last-account-name"] || null,
-    nickname: top["nickname"] || null,
-    money: top["money"] != null ? Number(top["money"]) : null,
-    ipAddress: top["ip-address"] || null,
-    godmode: top["godmode"] === "true",
-    muted: top["muted"] === "true",
-    jailed: top["jailed"] === "true",
-    afk: top["afk"] === "true",
-    flying: top["flying"] === "true",
-    socialspy: top["socialspy"] === "true",
-    timestamps: parseSimpleYamlSection(text, "timestamps"),
-    logoutLocation: parseSimpleYamlSection(text, "logoutlocation"),
-    lastLocation: parseSimpleYamlSection(text, "lastlocation"),
-    homes: parseEssentialsHomes(text),
-  };
-}
-
-app.get("/api/panel/player360", requirePanelAuth, async (req, res) => {
-  try {
-    const rawName = String(req.query.name || "").trim();
-    const rawUuid = String(req.query.uuid || "").trim().toLowerCase();
-    const nameLower = rawName.toLowerCase();
-    if (!rawName && !rawUuid) {
-      return res.status(400).json({ ok: false, error: "Player name or uuid required" });
-    }
-
-    const [ops, bannedPlayers, whitelist, usercache, logInfo, peakDb] = await Promise.all([
-      readRemoteJson("/ops.json", []),
-      readRemoteJson("/banned-players.json", []),
-      readRemoteJson("/whitelist.json", []),
-      readRemoteJson("/usercache.json", []),
-      fetchLatestLog(120).catch(() => ({ onlineEstimate: [] })),
-      fetchPeakPanelDb(false).catch(() => null),
-    ]);
-
-    const findMatch = (arr) => (Array.isArray(arr) ? arr : []).find((p) => {
-      const u = String(p?.uuid || "").toLowerCase();
-      const n = String(p?.name || "").toLowerCase();
-      return (rawUuid && u === rawUuid) || (nameLower && n === nameLower);
-    });
-
-    const cached = findMatch(usercache);
-    const opEntry = findMatch(ops);
-    const banEntry = findMatch(bannedPlayers);
-    const wlEntry = findMatch(whitelist);
-
-    const uuid = (rawUuid || cached?.uuid || opEntry?.uuid || banEntry?.uuid || wlEntry?.uuid || "").toLowerCase();
-    const name = rawName || cached?.name || opEntry?.name || banEntry?.name || wlEntry?.name || "Unknown";
-    const onlineList = Array.isArray(logInfo?.onlineEstimate) ? logInfo.onlineEstimate : [];
-    const isOnline = onlineList.some((n) => String(n).toLowerCase() === name.toLowerCase());
-
-    let essentials = null;
-    let essentialsFound = false;
-    if (uuid && /^[0-9a-f-]{32,36}$/.test(uuid)) {
-      try {
-        const r = await pteroRequest(`/files/contents?file=${encodeURIComponent(`/plugins/Essentials/userdata/${uuid}.yml`)}`);
-        if (r.ok) {
-          const yml = await r.text();
-          essentials = parseEssentialsUserdata(yml);
-          essentialsFound = true;
-        }
-      } catch {}
-    }
-
-    const peakMatches = {};
-    let totalPeakRecords = 0;
-    if (peakDb && typeof peakDb === "object") {
-      const needleName = name.toLowerCase();
-      for (const [k, v] of Object.entries(peakDb)) {
-        if (!Array.isArray(v)) continue;
-        const hits = v.filter((row) => {
-          try {
-            const s = JSON.stringify(row).toLowerCase();
-            return (uuid && s.includes(uuid)) || (needleName && s.includes(needleName));
-          } catch {
-            return false;
-          }
-        });
-        if (hits.length > 0) {
-          peakMatches[k] = hits.slice(0, 50);
-          totalPeakRecords += hits.length;
-        }
-      }
-    }
-
-    res.json({
-      ok: true,
-      version: VERSION,
-      player: {
-        name,
-        uuid: uuid || null,
-        isOnline,
-        isOp: Boolean(opEntry),
-        opLevel: opEntry?.level ?? null,
-        isBanned: Boolean(banEntry),
-        banReason: banEntry?.reason || null,
-        banExpires: banEntry?.expires || null,
-        banSource: banEntry?.source || null,
-        isWhitelisted: Boolean(wlEntry),
-        usercacheExpires: cached?.expiresOn || null,
-      },
-      essentialsFound,
-      essentials,
-      peakpanel: {
-        totalMatches: totalPeakRecords,
-        tables: peakMatches,
-      },
-      storageNotes: {
-        axVaults: {
-          engine: "H2",
-          path: "/plugins/AxVaults/data.mv.db",
-          readableDirectly: false,
-          note: "AxVaults uses H2 database; view player vaults via /axvaults view <player>.",
-        },
-        playerdata: {
-          path: uuid ? `/world/playerdata/${uuid}.dat` : null,
-          format: "NBT (binary)",
-          note: "Use in-game /invsee or /ec, or inspect PeakPanel backup snapshots.",
-        },
-      },
-    });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
   }
 });
 
