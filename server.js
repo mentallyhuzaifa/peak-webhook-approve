@@ -21,7 +21,7 @@ import initSqlJs from "sql.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const VERSION = "8.4.0";
+const VERSION = "9.0.0";
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
@@ -1651,6 +1651,187 @@ app.get("/api/action", makeLimiter(30, 10 * 60 * 1000), async (req, res) => {
     return res.send(htmlPage("Delivered!", "#22c55e", "Rank Delivered ✅", `<b>${escHtml(result.playerName)}</b> (aur <b>.${escHtml(result.playerName.replace(/^\.+/, ""))}</b>) ko <b>${escHtml(result.targetRank)}</b> rank turant de di gayi hai!`));
   } catch (err) {
     return res.status(500).send(htmlPage("Error", "#f97316", "Delivery Failed", escHtml(err.message)));
+  }
+});
+// ============================================================
+// v9.0.0 — Player 360 Inspector API
+// ============================================================
+function parseSimpleYamlSection(text, sectionName) {
+  const out = {};
+  const lines = String(text || "").split(/\r?\n/);
+  let inSec = false;
+  for (const line of lines) {
+    if (!inSec) {
+      if (line.trim() === `${sectionName}:` && !/^\s/.test(line)) inSec = true;
+      continue;
+    }
+    if (line.trim() === "" || line.trim().startsWith("#")) continue;
+    if (!/^\s+/.test(line)) break;
+    const m = line.match(/^\s+([a-zA-Z0-9_-]+):\s*(.*)$/);
+    if (m) out[m[1]] = m[2].replace(/^['"]|['"]$/g, "").trim();
+  }
+  return out;
+}
+
+function parseEssentialsHomes(text) {
+  const homes = [];
+  const lines = String(text || "").split(/\r?\n/);
+  let inHomes = false;
+  let current = null;
+  for (const line of lines) {
+    if (!inHomes) {
+      if (line.trim() === "homes:" && !/^\s/.test(line)) inHomes = true;
+      continue;
+    }
+    if (line.trim() === "" || line.trim().startsWith("#")) continue;
+    if (!/^\s+/.test(line)) break;
+    const indent = (line.match(/^(\s+)/) || ["", ""])[1].length;
+    const mHome = line.match(/^\s{2}([a-zA-Z0-9_.-]+):\s*$/);
+    if (indent === 2 && mHome) {
+      current = { name: mHome[1] };
+      homes.push(current);
+      continue;
+    }
+    const mField = line.match(/^\s{4,}([a-zA-Z0-9_-]+):\s*(.*)$/);
+    if (current && mField) {
+      current[mField[1]] = mField[2].replace(/^['"]|['"]$/g, "").trim();
+    }
+  }
+  return homes;
+}
+
+function parseEssentialsUserdata(text) {
+  const lines = String(text || "").split(/\r?\n/);
+  const top = {};
+  for (const line of lines) {
+    if (/^\s/.test(line) || line.trim().startsWith("#") || !line.includes(":")) continue;
+    const m = line.match(/^([a-zA-Z0-9_-]+):\s*(.+)$/);
+    if (m) top[m[1]] = m[2].replace(/^['"]|['"]$/g, "").trim();
+  }
+  return {
+    lastAccountName: top["last-account-name"] || null,
+    nickname: top["nickname"] || null,
+    money: top["money"] != null ? Number(top["money"]) : null,
+    ipAddress: top["ip-address"] || null,
+    godmode: top["godmode"] === "true",
+    muted: top["muted"] === "true",
+    jailed: top["jailed"] === "true",
+    afk: top["afk"] === "true",
+    flying: top["flying"] === "true",
+    socialspy: top["socialspy"] === "true",
+    timestamps: parseSimpleYamlSection(text, "timestamps"),
+    logoutLocation: parseSimpleYamlSection(text, "logoutlocation"),
+    lastLocation: parseSimpleYamlSection(text, "lastlocation"),
+    homes: parseEssentialsHomes(text),
+  };
+}
+
+app.get("/api/panel/player360", requirePanelAuth, async (req, res) => {
+  try {
+    const rawName = String(req.query.name || "").trim();
+    const rawUuid = String(req.query.uuid || "").trim().toLowerCase();
+    const nameLower = rawName.toLowerCase();
+    if (!rawName && !rawUuid) {
+      return res.status(400).json({ ok: false, error: "Player name or uuid required" });
+    }
+
+    const [ops, bannedPlayers, whitelist, usercache, logInfo, peakDb] = await Promise.all([
+      readRemoteJson("/ops.json", []),
+      readRemoteJson("/banned-players.json", []),
+      readRemoteJson("/whitelist.json", []),
+      readRemoteJson("/usercache.json", []),
+      fetchLatestLog(120).catch(() => ({ onlineEstimate: [] })),
+      fetchPeakPanelDb(false).catch(() => null),
+    ]);
+
+    const findMatch = (arr) => (Array.isArray(arr) ? arr : []).find((p) => {
+      const u = String(p?.uuid || "").toLowerCase();
+      const n = String(p?.name || "").toLowerCase();
+      return (rawUuid && u === rawUuid) || (nameLower && n === nameLower);
+    });
+
+    const cached = findMatch(usercache);
+    const opEntry = findMatch(ops);
+    const banEntry = findMatch(bannedPlayers);
+    const wlEntry = findMatch(whitelist);
+
+    const uuid = (rawUuid || cached?.uuid || opEntry?.uuid || banEntry?.uuid || wlEntry?.uuid || "").toLowerCase();
+    const name = rawName || cached?.name || opEntry?.name || banEntry?.name || wlEntry?.name || "Unknown";
+    const onlineList = Array.isArray(logInfo?.onlineEstimate) ? logInfo.onlineEstimate : [];
+    const isOnline = onlineList.some((n) => String(n).toLowerCase() === name.toLowerCase());
+
+    let essentials = null;
+    let essentialsFound = false;
+    if (uuid && /^[0-9a-f-]{32,36}$/.test(uuid)) {
+      try {
+        const r = await pteroRequest(`/files/contents?file=${encodeURIComponent(`/plugins/Essentials/userdata/${uuid}.yml`)}`);
+        if (r.ok) {
+          const yml = await r.text();
+          essentials = parseEssentialsUserdata(yml);
+          essentialsFound = true;
+        }
+      } catch {}
+    }
+
+    const peakMatches = {};
+    let totalPeakRecords = 0;
+    if (peakDb && typeof peakDb === "object") {
+      const needleName = name.toLowerCase();
+      for (const [k, v] of Object.entries(peakDb)) {
+        if (!Array.isArray(v)) continue;
+        const hits = v.filter((row) => {
+          try {
+            const s = JSON.stringify(row).toLowerCase();
+            return (uuid && s.includes(uuid)) || (needleName && s.includes(needleName));
+          } catch {
+            return false;
+          }
+        });
+        if (hits.length > 0) {
+          peakMatches[k] = hits.slice(0, 50);
+          totalPeakRecords += hits.length;
+        }
+      }
+    }
+
+    res.json({
+      ok: true,
+      version: VERSION,
+      player: {
+        name,
+        uuid: uuid || null,
+        isOnline,
+        isOp: Boolean(opEntry),
+        opLevel: opEntry?.level ?? null,
+        isBanned: Boolean(banEntry),
+        banReason: banEntry?.reason || null,
+        banExpires: banEntry?.expires || null,
+        banSource: banEntry?.source || null,
+        isWhitelisted: Boolean(wlEntry),
+        usercacheExpires: cached?.expiresOn || null,
+      },
+      essentialsFound,
+      essentials,
+      peakpanel: {
+        totalMatches: totalPeakRecords,
+        tables: peakMatches,
+      },
+      storageNotes: {
+        axVaults: {
+          engine: "H2",
+          path: "/plugins/AxVaults/data.mv.db",
+          readableDirectly: false,
+          note: "AxVaults uses H2 database; view player vaults via /axvaults view <player>.",
+        },
+        playerdata: {
+          path: uuid ? `/world/playerdata/${uuid}.dat` : null,
+          format: "NBT (binary)",
+          note: "Use in-game /invsee or /ec, or inspect PeakPanel backup snapshots.",
+        },
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
   }
 });
 
